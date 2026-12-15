@@ -11,11 +11,11 @@
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using PluginHost.API.Services;
-using PluginHost.Domain.Models;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Services;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Tests.Services;
+namespace Gaeco.PluginHost.Api.Tests.Services;
 
 public class PluginGroupServiceTests
 {

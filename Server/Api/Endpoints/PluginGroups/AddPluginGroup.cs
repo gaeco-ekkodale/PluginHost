@@ -10,10 +10,10 @@
 
 using FastEndpoints;
 using FluentValidation;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Endpoints.PluginGroups;
 
 /// <summary>
 /// Request payload for creating a new plugin group.
@@ -43,6 +43,8 @@ public class AddPluginGroup(IPluginGroupService pluginGroupService)
     public override void Configure()
     {
         Post("plugin-groups");
+        // The default arrangement is the same for everyone, so only administrators change it.
+        Policies("AdminOnly");
         Summary(s =>
         {
             s.Summary = "Creates a new plugin group.";
@@ -61,6 +63,6 @@ public class AddPluginGroup(IPluginGroupService pluginGroupService)
             Name = req.Name
         });
 
-        await SendOkAsync(ct);
+        await Send.OkAsync(ct);
     }
 }

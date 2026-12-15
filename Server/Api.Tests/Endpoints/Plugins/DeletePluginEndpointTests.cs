@@ -10,11 +10,11 @@
 
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.Plugins;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Endpoints.Plugins;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Tests.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.Plugins;
 
 public class DeletePluginEndpointTests
 {
@@ -38,7 +38,7 @@ public class DeletePluginEndpointTests
         _endpoint.HttpContext.Request.RouteValues["pluginId"] = "my-plugin";
 
         // Act
-        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "my-plugin" }, default);
+        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "my-plugin" }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);
@@ -53,7 +53,7 @@ public class DeletePluginEndpointTests
         _endpoint.HttpContext.Request.RouteValues["pluginId"] = "my-plugin";
 
         // Act
-        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "my-plugin" }, default);
+        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "my-plugin" }, TestContext.Current.CancellationToken);
 
         // Assert – service called with the exact ID, not a different one
         await _pluginService.Received(1).DeletePluginAsync("my-plugin");
@@ -68,7 +68,7 @@ public class DeletePluginEndpointTests
         _endpoint.HttpContext.Request.RouteValues["pluginId"] = "unknown";
 
         // Act
-        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "unknown" }, default);
+        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "unknown" }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(404, _endpoint.HttpContext.Response.StatusCode);
@@ -82,7 +82,7 @@ public class DeletePluginEndpointTests
         _endpoint.HttpContext.Request.RouteValues["pluginId"] = "unknown";
 
         // Act
-        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "unknown" }, default);
+        await _endpoint.HandleAsync(new DeletePluginRequest { PluginId = "unknown" }, TestContext.Current.CancellationToken);
 
         // Assert
         await _pluginService.DidNotReceive().DeletePluginAsync(Arg.Any<string>());

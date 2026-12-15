@@ -19,8 +19,7 @@ const RootContent = () => {
 		<div className='flex w-full grow flex-col items-center justify-center'>
 			<h1 className='text-3xl font-bold'>Welcome to gaeco</h1>
 			<h2 className='pt-4 text-xl'>
-				Please choose an application from the menu in the top right to get
-				started.
+				Please choose an app from the menu in the top right to get started.
 			</h2>
 		</div>
 	)

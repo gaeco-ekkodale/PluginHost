@@ -10,17 +10,17 @@
 
 using FastEndpoints;
 using FluentValidation;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Endpoints.Plugins;
 
 /// <summary>
 /// Request payload for registering a new container plugin.
 /// </summary>
 public class CreatePluginRequest
 {
-    /// <summary>Human-readable display name shown in the UI.</summary>
+    /// <summary>The client id the app belongs to, e.g. <c>app-todo</c> or <c>core-use-case</c>; the plugin id adds the module.</summary>
     public required string Id { get; set; }
     public required string DisplayName { get; set; }
 
@@ -77,6 +77,7 @@ public class CreatePlugin(IPluginService pluginService)
     public override void Configure()
     {
         Post("plugins");
+        Policies("AdminOnly");
         Summary(s =>
         {
             s.Summary = "Registers a new container plugin to the system.";
@@ -92,7 +93,8 @@ public class CreatePlugin(IPluginService pluginService)
     {
         var plugin = new Plugin
         {
-            Id = req.Id,
+            Id = Plugin.IdOf(req.Id, req.ExposedModule),
+            Kind = PluginKind.App,
             DisplayName = req.DisplayName,
             Description = req.Description,
             ExposedModule = req.ExposedModule,
@@ -104,6 +106,6 @@ public class CreatePlugin(IPluginService pluginService)
 
         await pluginService.RegisterPluginAsync(plugin);
 
-        await SendOkAsync(ct);
+        await Send.OkAsync(ct);
     }
 }

@@ -10,11 +10,11 @@
 
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.PluginMenu;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Endpoints.PluginMenu;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Tests.Endpoints.PluginMenu;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.PluginMenu;
 
 public class UpdatePluginLayoutEndpointTests
 {
@@ -41,7 +41,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);
@@ -59,7 +59,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – AddPluginGroup must have been called with the correct data
         _pluginGroupService.Received(1).AddPluginGroup(
@@ -90,7 +90,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – Order must match the zero-based position in the payload
         Assert.Equal(0, capturedGroups.First(g => g.GroupId == idA).Order);
@@ -111,7 +111,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – UpdatePluginGroups is called; AddPluginGroup must NOT be called
         _pluginGroupService.Received(1).UpdatePluginGroups(
@@ -133,7 +133,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         _pluginGroupService.Received(1).DeletePluginGroup(groupId);
@@ -162,7 +162,7 @@ public class UpdatePluginLayoutEndpointTests
             .PatchPluginOrdersAsync(Arg.Do<IEnumerable<PluginOrderPatch>>(p => capturedPatches = p));
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – first plugin gets Order=0, second gets Order=1; both get the correct GroupId
         Assert.NotNull(capturedPatches);
@@ -186,7 +186,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act & Assert – ThrowError() in FastEndpoints raises ValidationFailureException in unit-test context
-        var ex = await Assert.ThrowsAsync<ValidationFailureException>(() => _endpoint.HandleAsync(request, default));
+        var ex = await Assert.ThrowsAsync<ValidationFailureException>(() => _endpoint.HandleAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("Plugin not found", ex.Failures!.First().ErrorMessage);
     }
 
@@ -202,7 +202,7 @@ public class UpdatePluginLayoutEndpointTests
         var request = new UpdatePluginLayoutRequest { Groups = [] };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – the group must be deleted since it is not in the payload
         _pluginGroupService.Received(1).DeletePluginGroup(groupId);
@@ -221,7 +221,7 @@ public class UpdatePluginLayoutEndpointTests
         };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – empty groups must be removed
         _pluginGroupService.Received(1).DeletePluginGroup(groupId);

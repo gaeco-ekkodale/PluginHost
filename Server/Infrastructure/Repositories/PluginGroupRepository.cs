@@ -8,10 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Domain.Models;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Infrastructure.Repositories;
+namespace Gaeco.PluginHost.Infrastructure.Repositories;
 
 /// <summary>
 /// Repository implementation for plugin group data access operations using PostgreSQL.

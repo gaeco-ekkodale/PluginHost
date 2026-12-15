@@ -1,0 +1,280 @@
+/*
+ * Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+ *
+ * This file is part of the gaeco platform system.
+ *
+ * Use of this file is governed by the terms of the license
+ * in LICENSE.md at the root of this repository.
+ * Unauthorized copying, modification, distribution, or use of this file,
+ * via any medium, is strictly prohibited except as expressly permitted
+ * under that license.
+ */
+
+/* The same file in every gaeco client with a progress snackbar; keep the copies alike.
+ * Everything under .gps, so nothing leaks into the host. The accent comes from the host (--app-color-*). */
+
+/* The snackbars of the host and of all plugins, one above the other.
+ * Bottom centre: the corners belong to the help and to the zoom of a graph. Below dialogs (MUI 1300). */
+#gaeco-snackbar-stack {
+	position: fixed;
+	left: 50%;
+	bottom: 16px;
+	transform: translateX(-50%);
+	z-index: 1250;
+	display: flex;
+	flex-direction: column;
+	width: min(440px, calc(100vw - 32px));
+	max-height: calc(100vh - 32px);
+	pointer-events: none;
+}
+.gps-region {
+	pointer-events: none;
+	font-family: inherit;
+	font-size: 13px;
+	line-height: 1.4;
+}
+/* An empty region stays in the page for screen readers, without a gap. */
+.gps-region:not(:empty) ~ .gps-region:not(:empty) {
+	margin-top: 8px;
+}
+
+.gps {
+	--gps-accent: var(--app-color-primary, #0d0599);
+	--gps-surface: #ffffff;
+	--gps-text: #1c2430;
+	--gps-muted: #5b6576;
+	--gps-border: #e3e6eb;
+	--gps-track: #e8ebf0;
+	--gps-bad: #c0392b;
+	--gps-ok: #1f8a4c;
+	--gps-warn: #b26a00;
+	pointer-events: auto;
+	box-sizing: border-box;
+	color: var(--gps-text);
+	background: var(--gps-surface);
+	border: 1px solid var(--gps-border);
+	border-left: 3px solid var(--gps-accent);
+	border-radius: 10px;
+	box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
+	padding: 8px 10px 10px 12px;
+	animation: gps-in 180ms ease-out;
+}
+.gps *,
+.gps *::before,
+.gps *::after {
+	box-sizing: border-box;
+}
+.gps--error {
+	border-left-color: var(--gps-bad);
+}
+.gps--collapsed,
+.gps--bare {
+	padding-bottom: 8px;
+}
+
+/* The host has no dark mode yet; these apply once it marks one, as the router's debug UI does. */
+:is(.dark, [data-theme='dark'], [data-mui-color-scheme='dark']) .gps {
+	--gps-accent: var(--app-color-secondary, #98cdfa);
+	--gps-surface: #1b212b;
+	--gps-text: #e6e9ef;
+	--gps-muted: #98a2b3;
+	--gps-border: #343c4a;
+	--gps-track: #2c3442;
+	--gps-bad: #f0715f;
+	--gps-ok: #4cc38a;
+	--gps-warn: #f0b44c;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+	color-scheme: dark;
+}
+
+.gps-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 24px;
+}
+.gps-summary {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.gps-first {
+	font-weight: 400;
+}
+.gps .gps-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--gps-muted);
+	cursor: pointer;
+}
+.gps .gps-button:hover {
+	background: var(--gps-track);
+	color: var(--gps-text);
+}
+.gps .gps-button:focus-visible {
+	outline: 2px solid var(--gps-accent);
+	outline-offset: 1px;
+}
+.gps-chevron {
+	transition: transform 150ms ease;
+}
+.gps-chevron--up {
+	transform: rotate(180deg);
+}
+
+.gps-lines {
+	list-style: none;
+	margin: 6px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 40vh;
+	overflow-y: auto;
+}
+.gps--bare .gps-lines {
+	margin-top: 0;
+}
+.gps-line {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+.gps-icon {
+	flex: none;
+	margin-top: 1px;
+	color: var(--gps-accent);
+}
+.gps-tone-ok {
+	color: var(--gps-ok);
+}
+.gps-tone-warn {
+	color: var(--gps-warn);
+}
+.gps-tone-bad {
+	color: var(--gps-bad);
+}
+.gps-body {
+	flex: 1;
+	min-width: 0;
+}
+.gps-row {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+.gps-title {
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.gps-line--done .gps-title {
+	color: var(--gps-muted);
+}
+/* A notice says it in full. */
+.gps-line--notice .gps-title {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* Its buttons centred on the first line of text. */
+.gps-line--notice .gps-button,
+.gps-line--notice .gps-action {
+	margin-top: -3px;
+}
+.gps-count {
+	flex: none;
+	color: var(--gps-muted);
+	font-variant-numeric: tabular-nums;
+}
+.gps-detail {
+	color: var(--gps-muted);
+	font-size: 12px;
+}
+.gps-line--error .gps-detail {
+	color: var(--gps-bad);
+}
+.gps .gps-action {
+	flex: none;
+	height: 24px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--gps-accent);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.gps .gps-action:hover {
+	background: var(--gps-track);
+}
+.gps .gps-action:focus-visible {
+	outline: 2px solid var(--gps-accent);
+	outline-offset: 1px;
+}
+
+.gps-bar {
+	position: relative;
+	height: 4px;
+	margin-top: 4px;
+	border-radius: 2px;
+	background: var(--gps-track);
+	overflow: hidden;
+}
+.gps-bar-fill {
+	position: absolute;
+	inset: 0 auto 0 0;
+	border-radius: 2px;
+	background: var(--gps-accent);
+	transition: width 300ms ease;
+}
+.gps-line--error .gps-bar-fill {
+	background: var(--gps-bad);
+}
+.gps-bar-indeterminate {
+	width: 35%;
+	animation: gps-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes gps-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+@keyframes gps-slide {
+	from {
+		left: -35%;
+	}
+	to {
+		left: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gps,
+	.gps-chevron,
+	.gps-bar-fill {
+		animation: none;
+		transition: none;
+	}
+	/* A still, faint bar says "working" without moving. */
+	.gps-bar-indeterminate {
+		left: 0;
+		width: 100%;
+		opacity: 0.45;
+	}
+}

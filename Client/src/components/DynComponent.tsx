@@ -16,35 +16,42 @@ import React, {
 	useMemo,
 	useRef,
 } from 'react'
-import {
-	__federation_method_getRemote,
-	__federation_method_setRemote,
-	__federation_method_unwrapDefault,
-} from 'virtual:__federation__'
 import { CircularProgress } from '@mui/material'
 import { GetPluginDto, PluginsService } from '../api'
 import ErrorBoundary from './ErrorBoundary'
+import PluginErrorPanel from './PluginErrorPanel'
 import { AuthProvider } from 'react-oidc-context'
-import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
-import { appUserManager } from '../auth/appUserManager'
+import { User, UserManager } from 'oidc-client-ts'
+import { appUserManager, pluginUserStore } from '../auth/appUserManager'
+import { clearActiveClient, setActiveClient } from '../auth/activeClient'
+import { clientRolesOf } from '../auth/clientRoles'
+import { PluginProps, ViewerProps } from '../context/PluginProps'
 import {
-	handleAuthFailure,
-	isAuthError,
-	isAuthSessionActive,
-} from '../auth/authSession'
-import { PluginProps } from '../context/PluginProps'
+	loadRemoteComponent,
+	MissingSessionError,
+	PluginLoadAborted,
+	PluginLoadFailure,
+	runWithRecovery,
+	toPluginLoadFailure,
+} from './pluginLoading'
+
+const UNAVAILABLE_RETRY_MS = 5_000
+const UNAVAILABLE_RETRY_MAX_MS = 60_000
 
 export type DynComponentProps = {
 	plugin: GetPluginDto
-	pluginProps?: PluginProps
+	pluginProps: PluginProps | ViewerProps
+	/** Smaller loading and error states, for a viewer next to an app. */
+	compact?: boolean
 }
 
-const Plugin = ({ plugin, pluginProps }: DynComponentProps) => {
+/** An app or a viewer, loaded with a token of its own client. */
+const Plugin = ({ plugin, pluginProps, compact }: DynComponentProps) => {
 	const [Component, setComponent] =
-		useState<React.ComponentType<PluginProps> | null>(null)
-	const [error, setError] = useState<string | null>(null)
-	const [isLoading, setIsLoading] = useState<boolean>(true)
-	const isExchangingTokenRef = useRef(false)
+		useState<React.ComponentType<ViewerProps> | null>(null)
+	const [failure, setFailure] = useState<PluginLoadFailure | null>(null)
+	// Bumped to load the plugin again.
+	const [loadCount, setLoadCount] = useState(0)
 
 	const userManager = useMemo(
 		() =>
@@ -52,126 +59,239 @@ const Plugin = ({ plugin, pluginProps }: DynComponentProps) => {
 				authority: `${import.meta.env.VITE_KEYCLOAK_URL}/realms/${import.meta.env.VITE_KEYCLOAK_REALM}`,
 				client_id: 'plugin',
 				redirect_uri: `${window.location.origin}${window.location.pathname}`,
-				userStore: new WebStorageStateStore({
-					store: window.sessionStorage,
-				}),
+				// Every exchanged token is issued for the same Keycloak client,
+				// so a shared store would put them all under one key and two
+				// plugins on screen would overwrite each other's token.
+				userStore: pluginUserStore(),
+				// The exchanged token is derived from the shell session, so it
+				// is re-minted with every shell renew rather than refreshed on
+				// its own (see the refresh effect below).
 				automaticSilentRenew: false,
 			}),
+		// Every DynComponent is keyed by plugin id, so one manager and one
+		// token store live exactly as long as this plugin's mount.
 		[]
 	)
 
-	const exchangeToken = useCallback(async () => {
-		if (isExchangingTokenRef.current) {
-			return
-		}
+	// Set while the plugin is unmounted, so an exchange that was still under
+	// way when it left does not store a token nobody will use - or restart the
+	// expiry timers the unmount just stopped.
+	const isDisposedRef = useRef(false)
 
-		isExchangingTokenRef.current = true
-
+	const exchangeOnce = useCallback(async () => {
 		const currentUser = await appUserManager.getUser()
-		if (!currentUser) {
-			isExchangingTokenRef.current = false
-			throw new Error('No user available for token exchange')
-		}
+		if (!currentUser?.access_token) throw new MissingSessionError()
 
-		try {
-			const tokenResponse = await PluginsService.exchangeTokenEndpoint(
-				plugin.id,
-				{ accessToken: currentUser.access_token }
-			)
+		// The endpoint takes the caller's token from the Authorization header
+		// and checks it carries a licence for the plugin's client, so there is
+		// nothing to pass in the body.
+		const tokenResponse = await PluginsService.exchangeTokenEndpoint(
+			plugin.clientId
+		)
+		if (isDisposedRef.current) return
 
-			const user = new User({
-				session_state: tokenResponse.session_state || '',
-				access_token: tokenResponse.access_token,
-				token_type: tokenResponse.token_type || 'Bearer',
-				scope: tokenResponse.scope || '',
-				profile: currentUser.profile,
-				expires_at:
-					Math.floor(Date.now() / 1000) + tokenResponse.expires_in,
+		const user = new User({
+			session_state: tokenResponse.session_state || '',
+			access_token: tokenResponse.access_token,
+			token_type: tokenResponse.token_type || 'Bearer',
+			scope: tokenResponse.scope || '',
+			profile: currentUser.profile,
+			expires_at: Math.floor(Date.now() / 1000) + tokenResponse.expires_in,
+		})
+
+		await userManager.storeUser(user)
+		await userManager.events.load(user, true)
+
+		// An app is the active client: the account menu shows the client roles its token carries. A viewer next to it
+		// is not.
+		if (plugin.kind === 'app')
+			setActiveClient({
+				pluginId: plugin.id,
+				name: plugin.name,
+				clients: clientRolesOf(tokenResponse.access_token),
 			})
+	}, [plugin.clientId, plugin.id, plugin.kind, plugin.name, userManager])
 
-			await userManager.storeUser(user)
-			await userManager.events.load(user, true)
-		} finally {
-			isExchangingTokenRef.current = false
+	/**
+	 * Exchanges the token, one exchange at a time. A request that arrives while
+	 * one is running is not dropped but queued behind it: the shell token it
+	 * reacts to may be newer than the one the running exchange sent, and
+	 * dropping it would leave the plugin on the old one - after a user switch in
+	 * another window, on the previous user's.
+	 */
+	const exchangeRef = useRef<{ running: Promise<void> | null; again: boolean }>(
+		{ running: null, again: false }
+	)
+	const exchangeToken = useCallback((): Promise<void> => {
+		const exchange = exchangeRef.current
+		if (exchange.running) {
+			exchange.again = true
+			return exchange.running
 		}
-	}, [plugin.id, userManager])
 
-	useEffect(() => {
-		let isMounted = true
+		exchange.running = (async () => {
+			try {
+				do {
+					exchange.again = false
+					await exchangeOnce()
+					// A request queued while the plugin was leaving has no one to
+					// serve; exchangeOnce would drop its token anyway.
+				} while (exchange.again && !isDisposedRef.current)
+			} finally {
+				exchange.running = null
+			}
+		})()
+		return exchange.running
+	}, [exchangeOnce])
 
-		setIsLoading(true)
-		setError(null)
+	// A different remote, or another attempt, starts from a clean loading
+	// state. Adjusted during render instead of in the load effect; the initial
+	// state covers the mount.
+	const loadKey = [
+		plugin.id,
+		plugin.clientId,
+		plugin.url,
+		plugin.module,
+		plugin.name,
+		loadCount,
+	].join('|')
+	const [prevLoadKey, setPrevLoadKey] = useState(loadKey)
+	if (loadKey !== prevLoadKey) {
+		setPrevLoadKey(loadKey)
 		setComponent(null)
-
-		const loadPlugin = async (isRetry = false) => {
-			try {
-				await exchangeToken()
-
-				__federation_method_setRemote(plugin.id, {
-					url: () => Promise.resolve(plugin.url),
-					format: 'esm',
-					from: 'vite',
-				})
-
-				const module = await __federation_method_getRemote(
-					plugin.id,
-					`./${plugin.module}`
-				)
-				const loadedComponent =
-					await __federation_method_unwrapDefault(module)
-
-				if (isMounted) {
-					setComponent(
-						() =>
-							loadedComponent as React.ComponentType<PluginProps>
-					)
-					setIsLoading(false)
-				}
-			} catch (loadError) {
-				// The token exchange runs against the shell API, so an auth error
-				// here means the shell session - not the module - is the problem.
-				// Renewing or signing out is handled centrally; on a successful
-				// renew the load is worth exactly one more attempt.
-				if (!isRetry && isAuthError(loadError)) {
-					await handleAuthFailure(
-						`Module "${plugin.name}" could not be loaded.`,
-						loadError
-					)
-					if (isMounted && isAuthSessionActive()) {
-						await loadPlugin(true)
-					}
-					return
-				}
-
-				if (isMounted) {
-					setError(`Module "${plugin.name}" could not be loaded.`)
-					setIsLoading(false)
-				}
-			}
-		}
-
-		void loadPlugin()
-
-		return () => {
-			isMounted = false
-		}
-	}, [exchangeToken, plugin.id, plugin.url, plugin.module, plugin.name])
+		setFailure(null)
+	}
 
 	useEffect(() => {
-		const handleHostUserLoaded = async () => {
+		const controller = new AbortController()
+		const { signal } = controller
+
+		const load = async () => {
 			try {
-				await exchangeToken()
-			} catch {
-				// Host renew failures are handled by the host auth flow.
+				// Independent of each other - the module fetch needs no token -
+				// so the plugin waits for the slower one, not for both in turn.
+				const [, loadedComponent] = await Promise.all([
+					runWithRecovery(exchangeToken, {
+						stage: 'token',
+						pluginName: plugin.name,
+						signal,
+					}),
+					runWithRecovery(
+						() =>
+							loadRemoteComponent(
+								remoteName(plugin.id),
+								plugin.url,
+								plugin.module
+							),
+						{ stage: 'module', pluginName: plugin.name, signal }
+					),
+				])
+
+				if (!signal.aborted) setComponent(() => loadedComponent)
+			} catch (error) {
+				if (signal.aborted || error instanceof PluginLoadAborted) return
+				const loadFailure = toPluginLoadFailure(error, 'module')
+				console.error(
+					`[plugin] "${plugin.name}" could not be loaded:`,
+					error
+				)
+				setFailure(loadFailure)
+				// The other step may still be retrying; its result is not needed.
+				controller.abort()
 			}
 		}
 
-		appUserManager.events.addUserLoaded(handleHostUserLoaded)
+		void load()
+
+		return () => controller.abort()
+	}, [
+		exchangeToken,
+		plugin.id,
+		plugin.url,
+		plugin.module,
+		plugin.name,
+		loadCount,
+	])
+
+	/**
+	 * Keeps the plugin's token alive for as long as the plugin is on screen: it
+	 * is re-minted whenever the shell session is loaded or renewed, in this
+	 * window or adopted from another one. The shell renews ahead of its own
+	 * expiry, and the plugin token is minted from it right after, so the plugin
+	 * token never runs out first.
+	 *
+	 * Failures go through the same recovery as the first load; one that is left
+	 * over is only logged, because the plugin keeps working on its current
+	 * token until it expires, and the next renew tries again.
+	 */
+	useEffect(() => {
+		const controller = new AbortController()
+
+		const refresh = () => {
+			runWithRecovery(exchangeToken, {
+				stage: 'token',
+				pluginName: plugin.name,
+				signal: controller.signal,
+			}).catch(error => {
+				if (error instanceof PluginLoadAborted) return
+				console.warn(
+					`[plugin] Token for "${plugin.name}" could not be refreshed:`,
+					error
+				)
+			})
+		}
+
+		appUserManager.events.addUserLoaded(refresh)
 
 		return () => {
-			appUserManager.events.removeUserLoaded(handleHostUserLoaded)
+			controller.abort()
+			appUserManager.events.removeUserLoaded(refresh)
 		}
-	}, [exchangeToken])
+	}, [exchangeToken, plugin.name])
+
+	// Drops the token with the plugin. Besides the token itself this cancels
+	// the manager's expiry timers, which would otherwise keep both alive until
+	// the token ran out.
+	useEffect(() => {
+		isDisposedRef.current = false
+		return () => {
+			isDisposedRef.current = true
+			void userManager.removeUser()
+			clearActiveClient(plugin.id)
+		}
+	}, [userManager, plugin.id])
+
+	const retry = useCallback(() => setLoadCount(count => count + 1), [])
+
+	// Timed retries since the plugin was last on screen; sets the backoff.
+	const unavailableRetriesRef = useRef(0)
+	useEffect(() => {
+		if (Component) unavailableRetriesRef.current = 0
+	}, [Component])
+
+	// A plugin that could not be reached is most likely fixed by the
+	// connection coming back, by the session coming back after Keycloak was
+	// down, or by its service coming back - so each retries it without waiting
+	// for the user to click. Nothing announces the service, so a timer backs
+	// off from 5 s to 60 s for it.
+	useEffect(() => {
+		if (failure?.kind !== 'unavailable') return
+		const delay = Math.min(
+			UNAVAILABLE_RETRY_MS * 2 ** unavailableRetriesRef.current,
+			UNAVAILABLE_RETRY_MAX_MS
+		)
+		const timer = window.setTimeout(() => {
+			unavailableRetriesRef.current += 1
+			retry()
+		}, delay)
+		window.addEventListener('online', retry)
+		appUserManager.events.addUserLoaded(retry)
+		return () => {
+			window.clearTimeout(timer)
+			window.removeEventListener('online', retry)
+			appUserManager.events.removeUserLoaded(retry)
+		}
+	}, [failure, retry])
 
 	/**
 	 * Keeps one continuous loading state from mount until the remote is on screen.
@@ -179,23 +299,33 @@ const Plugin = ({ plugin, pluginProps }: DynComponentProps) => {
 	 * anything less than a spinner here reads as a broken page rather than as progress.
 	 */
 	const loadingFallback = (
-		<div className='flex h-full w-full items-center justify-center py-16'>
-			<CircularProgress />
+		<div
+			className={`flex h-full w-full items-center justify-center ${compact ? 'py-6' : 'py-16'}`}
+		>
+			<CircularProgress size={compact ? 28 : 40} />
 		</div>
 	)
 
 	return (
 		<Suspense fallback={loadingFallback}>
-			<ErrorBoundary pluginName={plugin.name} externalError={error}>
+			<ErrorBoundary
+				pluginName={plugin.name}
+				onRetry={retry}
+				resetKey={loadCount}
+				compact={compact}
+			>
 				<AuthProvider userManager={userManager}>
-					{Component ? (
-						<Component {...(pluginProps ?? {})} />
-					) : isLoading ? (
-						loadingFallback
+					{failure ? (
+						<PluginErrorPanel
+							pluginName={plugin.name}
+							failure={failure}
+							onRetry={retry}
+							compact={compact}
+						/>
+					) : Component ? (
+						<Component {...pluginProps} />
 					) : (
-						<div className='flex h-full w-full items-center justify-center py-16 text-gray-600'>
-							Module could not be loaded.
-						</div>
+						loadingFallback
 					)}
 				</AuthProvider>
 			</ErrorBoundary>
@@ -203,14 +333,27 @@ const Plugin = ({ plugin, pluginProps }: DynComponentProps) => {
 	)
 }
 
+/**
+ * The module federation name of a plugin. The plugin id `<client id>/<module>` contains a
+ * slash, which `loadRemote` reads as the start of the module.
+ */
+const remoteName = (pluginId: string) =>
+	pluginId.replace(
+		/[^A-Za-z0-9]/g,
+		char => `_${char.charCodeAt(0).toString(16)}`
+	)
+
+/** A refetched plugin list brings new signed URLs; the plugin only re-renders for new props. */
 const arePropsEqual = (
-	prevProps: { plugin: GetPluginDto },
-	nextProps: { plugin: GetPluginDto }
+	prevProps: DynComponentProps,
+	nextProps: DynComponentProps
 ) => {
 	return (
 		prevProps.plugin.id === nextProps.plugin.id &&
 		prevProps.plugin.module === nextProps.plugin.module &&
-		prevProps.plugin.route === nextProps.plugin.route
+		prevProps.plugin.route === nextProps.plugin.route &&
+		prevProps.pluginProps === nextProps.pluginProps &&
+		prevProps.compact === nextProps.compact
 	)
 }
 

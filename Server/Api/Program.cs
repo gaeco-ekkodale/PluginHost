@@ -11,8 +11,8 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.HttpOverrides;
-using PluginHost.Api.Core.Extensions;
-using PluginHost.API.Hubs;
+using Gaeco.PluginHost.Api.Core.Extensions;
+using Gaeco.PluginHost.Api.Hubs;
 using System.Text.Json.Serialization;
 
 /// <summary>
@@ -93,7 +93,7 @@ var fwdOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedProto
 };
-fwdOptions.KnownNetworks.Clear();
+fwdOptions.KnownIPNetworks.Clear();
 fwdOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(fwdOptions);
 

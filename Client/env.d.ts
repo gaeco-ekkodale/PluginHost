@@ -9,10 +9,7 @@ export const ENV_SCHEMA = {
 	VITE_HOST_API_URL: null,
 	VITE_KEYCLOAK_URL: null,
 	VITE_KEYCLOAK_REALM: 'gaeco',
-	VITE_KEYCLOAK_CLIENT_ID: 'plugin-host-client',
-	VITE_SIGNALR_PATH: '/hub',
-	VITE_SIGNALR_PLUGIN_EVENT: null,
-	VITE_SIGNALR_OPERATION_ADD_PLUGIN: null,
+	VITE_KEYCLOAK_CLIENT_ID: 'core-plugin-host-client',
 } as const
 
 // ============================================================================

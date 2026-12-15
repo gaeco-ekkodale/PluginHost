@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Domain.Repositories;
+namespace Gaeco.PluginHost.Domain.Repositories;
 
 /// <summary>
 /// Interface for repository operations related to PluginGroups.

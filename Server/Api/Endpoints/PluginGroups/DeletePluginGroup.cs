@@ -9,9 +9,9 @@
 // under that license.
 
 using FastEndpoints;
-using PluginHost.API.Services.Interfaces;
+using Gaeco.PluginHost.Api.Services.Interfaces;
 
-namespace PluginHost.Api.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Endpoints.PluginGroups;
 
 /// <summary>
 /// Request payload for deleting a plugin group.
@@ -32,6 +32,8 @@ public class DeletePluginGroup(IPluginGroupService pluginGroupService)
     public override void Configure()
     {
         Delete("plugin-groups/{groupId}");
+        // The default arrangement is the same for everyone, so only administrators change it.
+        Policies("AdminOnly");
         Summary(s =>
         {
             s.Summary = "Deletes the plugin group with the specified ID.";
@@ -44,6 +46,6 @@ public class DeletePluginGroup(IPluginGroupService pluginGroupService)
     public override async Task HandleAsync(DeletePluginGroupRequest req, CancellationToken ct)
     {
         pluginGroupService.DeletePluginGroup(req.GroupId);
-        await SendOkAsync(ct);
+        await Send.OkAsync(ct);
     }
 }

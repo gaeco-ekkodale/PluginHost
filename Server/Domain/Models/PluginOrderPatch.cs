@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace PluginHost.Domain.Models;
+namespace Gaeco.PluginHost.Domain.Models;
 
 /// <summary>
 /// Carries the fields that may be patched on a plugin in a single reorder operation.

@@ -10,10 +10,10 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using PluginHost.Api.Core.Options;
-using PluginHost.Infrastructure;
+using Gaeco.PluginHost.Api.Core.Options;
+using Gaeco.PluginHost.Infrastructure;
 
-namespace PluginHost.Api.Core.Extensions;
+namespace Gaeco.PluginHost.Api.Core.Extensions;
 
 /// <summary>
 /// Extensions for data access related operations such as Entity Framework Core, Dapper, or other ORMs.
@@ -32,14 +32,19 @@ public static class DataAccessExtensions
                 $"Port={postgresOptions.Port};" +
                 $"Database={postgresOptions.Database};" +
                 $"Username={postgresOptions.User};" +
-                $"Password={postgresOptions.Password}");
+                $"Password={postgresOptions.Password};" +
+                // Npgsql 10 prefers GSS encryption by default; the Ubuntu based .NET 10 image ships no
+                // libgssapi_krb5 and the Postgres containers do not offer GSS, so skip the attempt.
+                "GSS Encryption Mode=Disable");
         }, ServiceLifetime.Scoped, ServiceLifetime.Scoped);
     }
 
-    public static Task MigrateDatabase(this WebApplication app)
+    public static async Task MigrateDatabase(this WebApplication app)
     {
+        // Await inside the scope: returning the task directly disposed the scope (and the
+        // DbContext) while the migration was still connecting, which Npgsql 10 rejects.
         using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<PluginHostDbContext>();
-        return dbContext.Database.MigrateAsync();
+        await dbContext.Database.MigrateAsync();
     }
 }

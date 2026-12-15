@@ -8,17 +8,22 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-/* generated using openapi-typescript-codegen -- do not edit */
-/* istanbul ignore file */
-/* tslint:disable */
-/* eslint-disable */
+import type { GetViewerDto } from './GetViewerDto';
+
 export type GetPluginDto = {
+    /** `<client id>/<module>`. */
     id: string;
+    /** The client the plugin's token is exchanged for, the value of `app.client`. */
+    clientId: string;
+    kind: 'app' | 'viewer';
+    /** The name in the menu, for a viewer its title. */
     name: string;
     description?: string | null;
     module: string;
-    route: string;
+    /** The route of an app; null for a viewer. */
+    route?: string | null;
     url: string;
     iconUrl: string;
+    /** What a viewer shows; null for an app. */
+    viewer?: GetViewerDto | null;
 };
-

@@ -9,9 +9,9 @@
 // under that license.
 
 using Microsoft.EntityFrameworkCore;
-using PluginHost.Infrastructure;
+using Gaeco.PluginHost.Infrastructure;
 
-namespace PluginHost.Infrastructure.Tests.Repositories;
+namespace Gaeco.PluginHost.Infrastructure.Tests.Repositories;
 
 internal static class RepositoryTestDbContextFactory
 {

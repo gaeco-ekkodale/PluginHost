@@ -10,11 +10,11 @@
 
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.PluginGroups;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Endpoints.PluginGroups;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Tests.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.PluginGroups;
 
 public class AddPluginGroupEndpointTests
 {
@@ -34,7 +34,7 @@ public class AddPluginGroupEndpointTests
         var request = new AddPluginGroupRequest { Name = "My Group" };
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);
@@ -50,7 +50,7 @@ public class AddPluginGroupEndpointTests
             .Do(ci => captured = ci.Arg<PluginGroup>());
 
         // Act
-        await _endpoint.HandleAsync(new AddPluginGroupRequest { Name = "My Group" }, default);
+        await _endpoint.HandleAsync(new AddPluginGroupRequest { Name = "My Group" }, TestContext.Current.CancellationToken);
 
         // Assert – the service receives the name unchanged and a freshly generated, non-empty GUID
         Assert.NotNull(captured);
@@ -68,7 +68,7 @@ public class AddPluginGroupEndpointTests
 
         // Act & Assert – the endpoint must not swallow the exception
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _endpoint.HandleAsync(new AddPluginGroupRequest { Name = "Group" }, default));
+            () => _endpoint.HandleAsync(new AddPluginGroupRequest { Name = "Group" }, TestContext.Current.CancellationToken));
     }
 
     // ---------- Validator ----------

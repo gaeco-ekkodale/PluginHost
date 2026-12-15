@@ -22,14 +22,16 @@ export type { CreateClientRequest } from './models/CreateClientRequest';
 export type { DeletePluginGroupRequest } from './models/DeletePluginGroupRequest';
 export type { DeletePluginRequest } from './models/DeletePluginRequest';
 export type { ErrorResponse } from './models/ErrorResponse';
-export type { ExchangeTokenRequest } from './models/ExchangeTokenRequest';
 export type { GetPluginDto } from './models/GetPluginDto';
 export type { GetPluginFileRequest } from './models/GetPluginFileRequest';
 export type { GetPluginGroupDto } from './models/GetPluginGroupDto';
+export type { GetViewerDto } from './models/GetViewerDto';
+export type { MyPluginLayoutDto } from './models/MyPluginLayoutDto';
 export type { PluginLayoutGroupEntry } from './models/PluginLayoutGroupEntry';
 export type { PluginMenuGroupDto } from './models/PluginMenuGroupDto';
 export type { RegisterContainerPluginRequest } from './models/RegisterContainerPluginRequest';
 export type { TokenResponse } from './models/TokenResponse';
+export type { SaveMyPluginLayoutRequest } from './models/SaveMyPluginLayoutRequest';
 export type { UpdatePluginLayoutRequest } from './models/UpdatePluginLayoutRequest';
 
 export { PluginGroupsService } from './services/PluginGroupsService';

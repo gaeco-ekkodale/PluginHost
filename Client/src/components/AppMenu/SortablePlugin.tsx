@@ -8,109 +8,86 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import React, { useEffect, useState } from 'react'
+import React from 'react'
+import { Box } from '@mui/material'
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import pluginFallbackIcon from '../../assets/plugin-icon.svg'
 import type { DraftPlugin } from './types'
-
-const loadedIconUrls = new Set<string>()
-const failedIconUrls = new Set<string>()
+import { AppTileBody, AppTip } from './appTiles'
+import { MUTED, tileSx } from './appTileStyles'
 
 interface Props {
 	sortId: string
 	plugin: DraftPlugin
+	active: boolean
+	/** The app cannot be opened right now; it is arranged all the same. */
+	unavailable: boolean
 }
 
 /**
- * Sortable plugin tile rendered inside edit-mode groups.
+ * An app while the menu is arranged: the same tile as in the menu, with the same tooltip, dragged
+ * as a whole; the grip shows on hover. Where it was taken from, a dashed place stays.
  */
-const SortablePlugin: React.FC<Props> = ({ sortId, plugin }) => {
-	const primaryIcon = plugin.iconUrl || ''
-	const hasPrimaryIcon = Boolean(primaryIcon)
-	const [iconSrc, setIconSrc] = useState(
-		hasPrimaryIcon && !failedIconUrls.has(primaryIcon)
-			? primaryIcon
-			: pluginFallbackIcon
-	)
-	const [isImageReady, setIsImageReady] = useState(
-		!hasPrimaryIcon ||
-			loadedIconUrls.has(primaryIcon) ||
-			failedIconUrls.has(primaryIcon)
-	)
-	const showFallbackPlaceholder =
-		hasPrimaryIcon && iconSrc === primaryIcon && !isImageReady
-
-	useEffect(() => {
-		if (!hasPrimaryIcon) {
-			setIconSrc(pluginFallbackIcon)
-			setIsImageReady(true)
-			return
-		}
-
-		if (failedIconUrls.has(primaryIcon)) {
-			setIconSrc(pluginFallbackIcon)
-			setIsImageReady(true)
-			return
-		}
-
-		setIconSrc(primaryIcon)
-		setIsImageReady(loadedIconUrls.has(primaryIcon))
-	}, [hasPrimaryIcon, primaryIcon])
-
+const SortablePlugin: React.FC<Props> = ({
+	sortId,
+	plugin,
+	active,
+	unavailable,
+}) => {
 	const {
+		active: dragged,
 		attributes,
 		listeners,
 		setNodeRef,
 		transform,
 		transition,
 		isDragging,
-	} = useSortable({ id: sortId })
+	} = useSortable({
+		id: sortId,
+	})
 
 	return (
-		<div
-			ref={setNodeRef}
-			style={{
-				transform: CSS.Transform.toString(transform),
-				transition,
-				opacity: isDragging ? 0.3 : 1,
-				cursor: 'grab',
-			}}
-			className='flex min-h-24 min-w-26 flex-col items-center justify-center gap-2 rounded-lg p-2 text-gray-600 select-none hover:bg-gray-200'
-			{...attributes}
-			{...listeners}
-		>
-			{showFallbackPlaceholder && (
-				<img
-					src={pluginFallbackIcon}
-					alt=''
-					aria-hidden='true'
-					className='absolute h-10 w-10 object-contain'
-					style={{ pointerEvents: 'none' }}
-				/>
-			)}
-			<img
-				src={iconSrc}
-				alt={plugin.name}
-				className={`h-10 w-10 object-contain transition-opacity duration-150 ${isImageReady ? 'opacity-100' : 'opacity-0'}`}
-				style={{ pointerEvents: 'none' }}
-				onLoad={() => {
-					if (primaryIcon) loadedIconUrls.add(primaryIcon)
-					setIsImageReady(true)
+		<AppTip plugin={plugin} unavailable={unavailable} hidden={!!dragged}>
+			<Box
+				ref={setNodeRef}
+				{...attributes}
+				{...listeners}
+				aria-label={`Move ${plugin.name}`}
+				style={{
+					transform: CSS.Translate.toString(transform),
+					transition,
 				}}
-				onError={() => {
-					if (primaryIcon) failedIconUrls.add(primaryIcon)
-					setIconSrc(pluginFallbackIcon)
-					setIsImageReady(true)
-				}}
-			/>
-			<span
-				className='text-sm font-medium'
-				style={{ pointerEvents: 'none' }}
+				sx={theme => ({
+					...tileSx(theme, { active }),
+					cursor: 'grab',
+					userSelect: 'none',
+					touchAction: 'none',
+					'& .grip': { opacity: 0 },
+					'&:hover .grip, &:focus-visible .grip': { opacity: 1 },
+					...(isDragging && {
+						bgcolor: 'transparent',
+						boxShadow: 'none',
+						outline: '1.5px dashed #9AA3B2',
+						'& > *': { visibility: 'hidden' },
+					}),
+				})}
 			>
-				{plugin.name}
-			</span>
-		</div>
+				<AppTileBody
+					plugin={plugin}
+					active={active}
+					unavailable={unavailable}
+				/>
+				<DragIndicatorIcon
+					className='grip'
+					sx={{
+						fontSize: 18,
+						color: MUTED,
+						transition: 'opacity 0.1s',
+					}}
+				/>
+			</Box>
+		</AppTip>
 	)
 }
 

@@ -12,10 +12,11 @@ using System.Security.Claims;
 using FastEndpoints;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;
-using PluginHost.Api.Endpoints.Plugins;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Endpoints.Plugins;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Tests.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.Plugins;
 
 public class GetMyPluginsEndpointTests
 {
@@ -51,7 +52,7 @@ public class GetMyPluginsEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("plugin-a", "plugin-c");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, endpoint.HttpContext.Response.StatusCode);
@@ -62,6 +63,33 @@ public class GetMyPluginsEndpointTests
         Assert.Contains(result, d => d.Id == "plugin-c");
     }
 
+    /// <summary>A licence for a client covers its app and its viewers; a viewer carries what it shows.</summary>
+    [Fact]
+    public async Task HandleAsync_ReturnsTheAppAndTheViewersOfALicensedClient()
+    {
+        var viewer = PluginTestData.Create("app-aasx/AasViewer");
+        viewer.Kind = PluginKind.Viewer;
+        viewer.Route = null;
+        viewer.ViewerClassifications = ["https://example.org/ifc/*"];
+        viewer.ViewerIndicator = "incoming:https://example.org/mont#isAbout";
+        viewer.ViewerKeepMounted = true;
+        _pluginRepository.GetAllPlugins().Returns([PluginTestData.Create("app-aasx/App"), viewer, PluginTestData.Create("app-pdf/PdfViewer")]);
+
+        var endpoint = CreateEndpointWithLicenses("app-aasx");
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
+
+        var result = endpoint.Response.ToList();
+        Assert.Equal(["app-aasx/App", "app-aasx/AasViewer"], result.Select(d => d.Id));
+        Assert.Equal("app", result[0].Kind);
+        Assert.Null(result[0].Viewer);
+        Assert.Equal("viewer", result[1].Kind);
+        Assert.Equal("app-aasx", result[1].ClientId);
+        Assert.Null(result[1].Route);
+        Assert.Equal(["https://example.org/ifc/*"], result[1].Viewer!.Classifications);
+        Assert.Equal("incoming:https://example.org/mont#isAbout", result[1].Viewer!.Indicator);
+        Assert.True(result[1].Viewer!.KeepMounted);
+    }
+
     [Fact]
     public async Task HandleAsync_ReturnsEmptyList_WhenUserHasNoLicenses()
     {
@@ -70,7 +98,7 @@ public class GetMyPluginsEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses();
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, endpoint.HttpContext.Response.StatusCode);
@@ -85,7 +113,7 @@ public class GetMyPluginsEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("plugin-a");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, endpoint.HttpContext.Response.StatusCode);
@@ -102,7 +130,7 @@ public class GetMyPluginsEndpointTests
         endpoint.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, endpoint.HttpContext.Response.StatusCode);
@@ -117,11 +145,12 @@ public class GetMyPluginsEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("plugin-a");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – the full-access response includes a remote-entry URL (unlike admin listing)
         var dto = endpoint.Response.First();
         Assert.NotEmpty(dto.Url);
+        Assert.NotNull(dto.IconUrl);
         Assert.NotEmpty(dto.IconUrl);
     }
 
@@ -133,7 +162,7 @@ public class GetMyPluginsEndpointTests
 
         // Act – two "aud" claims for the same plugin
         var endpoint = CreateEndpointWithLicenses("plugin-a", "plugin-a");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – the plugin must appear exactly once; the endpoint filters by PluginId
         var result = endpoint.Response.ToList();

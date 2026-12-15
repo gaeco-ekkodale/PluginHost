@@ -10,11 +10,14 @@
 
 using System.Net;
 using System.Text.Json;
+using Gaeco.PluginHost.Api.Services.Keycloak;
 
-namespace PluginHost.Api.Core.Middleware;
+namespace Gaeco.PluginHost.Api.Core.Middleware;
 
 public class ExceptionHandlingMiddleware
 {
+    private const string RetryAfterSeconds = "5";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionHandlingMiddleware> _logger;
 
@@ -43,6 +46,8 @@ public class ExceptionHandlingMiddleware
 
         var (status, message, logLevel) = GetResponse(exception);
         response.StatusCode = (int)status;
+        if (status == HttpStatusCode.ServiceUnavailable)
+            response.Headers.RetryAfter = RetryAfterSeconds;
 
         switch (logLevel)
         {
@@ -60,10 +65,21 @@ public class ExceptionHandlingMiddleware
 
     private static (HttpStatusCode code, string message, LogLevel logLevel) GetResponse(Exception exception)
     {
+        // Clients decide between a renew, a retry and an error screen by the
+        // status code alone, so a Keycloak failure must not collapse into a 500.
         return exception switch
         {
             InvalidOperationException ex =>
                 (HttpStatusCode.BadRequest, ex.Message, LogLevel.Warning),
+
+            // The JWT passed authentication, but Keycloak knows its session has
+            // ended - a renew or a new sign-in fixes this.
+            TokenExchangeRejectedException =>
+                (HttpStatusCode.Unauthorized, "The session behind this token has ended.", LogLevel.Warning),
+
+            // Nothing wrong with the caller - the same request may succeed shortly.
+            KeycloakUnavailableException =>
+                (HttpStatusCode.ServiceUnavailable, "The identity provider is unavailable.", LogLevel.Warning),
 
             _ =>
                 (HttpStatusCode.InternalServerError, "An unexpected error occurred.", LogLevel.Error)

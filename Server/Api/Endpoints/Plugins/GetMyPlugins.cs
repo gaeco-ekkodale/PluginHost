@@ -9,14 +9,15 @@
 // under that license.
 
 using FastEndpoints;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.Api.Shared.Mappers;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Core.Extensions;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Shared.Mappers;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Endpoints.Plugins;
 
 /// <summary>
-/// Returns only the plugins for which the authenticated user holds a license,
+/// Returns the apps and viewers of the clients the authenticated user holds a license for,
 /// determined by the "aud" claims in the JWT token.
 /// </summary>
 public class GetMyPlugins(IPluginRepository pluginRepository, PluginMapper pluginMapper)
@@ -37,34 +38,25 @@ public class GetMyPlugins(IPluginRepository pluginRepository, PluginMapper plugi
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        var licenses = GetUserLicenses();
+        var licenses = User.GetLicensedPluginIds();
 
         if (licenses.Count == 0)
         {
-            await SendOkAsync(Enumerable.Empty<GetPluginDto>(), ct);
+            await Send.OkAsync(Enumerable.Empty<GetPluginDto>(), ct);
             return;
         }
 
         var plugins = pluginRepository.GetAllPlugins()
-            .Where(p => licenses.Contains(p.Id))
+            .Where(p => licenses.Contains(p.ClientId))
             .ToList();
 
         if (plugins.Count == 0)
         {
-            await SendOkAsync(Enumerable.Empty<GetPluginDto>(), ct);
+            await Send.OkAsync(Enumerable.Empty<GetPluginDto>(), ct);
             return;
         }
 
         var dtos = plugins.Select(p => pluginMapper.FromEntity(p));
-        await SendOkAsync(dtos, ct);
-    }
-
-    private List<string> GetUserLicenses()
-    {
-        var user = HttpContext.User;
-        if (user.Identity == null || !user.Identity.IsAuthenticated)
-            return [];
-
-        return [.. user.FindAll("aud").Select(c => c.Value)];
+        await Send.OkAsync(dtos, ct);
     }
 }

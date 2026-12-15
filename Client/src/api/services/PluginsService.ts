@@ -13,7 +13,6 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { CreateClientRequest } from '../models/CreateClientRequest';
-import type { ExchangeTokenRequest } from '../models/ExchangeTokenRequest';
 import type { GetPluginDto } from '../models/GetPluginDto';
 import type { RegisterContainerPluginRequest } from '../models/RegisterContainerPluginRequest';
 import type { TokenResponse } from '../models/TokenResponse';
@@ -107,13 +106,11 @@ export class PluginsService {
      * Exchanges an access token for a new token valid for a specific client.
      * Allows authenticated users to exchange their current access token for one that can be used with a specific plugin client.
      * @param clientId
-     * @param requestBody
      * @returns TokenResponse Returns the new token response.
      * @throws ApiError
      */
     public static exchangeTokenEndpoint(
         clientId: string,
-        requestBody: ExchangeTokenRequest,
     ): CancelablePromise<TokenResponse> {
         return __request(OpenAPI, {
             method: 'POST',
@@ -121,12 +118,10 @@ export class PluginsService {
             path: {
                 'clientId': clientId,
             },
-            body: requestBody,
-            mediaType: 'application/json',
             errors: {
-                400: `The access token or client ID is missing or invalid.`,
-                401: `Unauthorized`,
-                403: `Forbidden`,
+                400: `The client ID is missing or invalid.`,
+                401: `The caller is not authenticated.`,
+                403: `The caller holds no licence for this plugin.`,
             },
         });
     }

@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace PluginHost.Domain.Models;
+namespace Gaeco.PluginHost.Domain.Models;
 
 /// <summary>
 /// Reports which plugins were actually inserted and removed while a snapshot was applied.

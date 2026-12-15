@@ -10,11 +10,11 @@
 
 using FastEndpoints;
 using FluentValidation;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Endpoints.PluginMenu;
+namespace Gaeco.PluginHost.Api.Endpoints.PluginMenu;
 
 /// <summary>Layout snapshot sent by the client to persist a full reorder/rename.</summary>
 public class UpdatePluginLayoutRequest
@@ -55,7 +55,8 @@ public class UpdatePluginLayoutValidator : Validator<UpdatePluginLayoutRequest>
 }
 
 /// <summary>
-/// Persists a full layout snapshot in one request.
+/// Persists the default arrangement of the app menu - the one every user sees until they arrange
+/// it for themselves - as a full layout snapshot in one request. Administrators only.
 /// The caller sends the complete desired state – group names and order, plus each
 /// plugin's group assignment and order.  Groups not present in the payload are left
 /// unchanged.  Plugins not listed in any group are also left unchanged.
@@ -68,6 +69,8 @@ public class UpdatePluginLayout(
     public override void Configure()
     {
         Put("plugin-menu");
+        // The default arrangement is the same for everyone, so only administrators change it.
+        Policies("AdminOnly");
         Summary(s =>
         {
             s.Summary = "Saves a full plugin layout snapshot.";
@@ -141,6 +144,6 @@ public class UpdatePluginLayout(
             TotalGroups = req.Groups.Count
         });
 
-        await SendOkAsync(ct);
+        await Send.OkAsync(ct);
     }
 }

@@ -9,11 +9,11 @@
 // under that license.
 
 using Microsoft.AspNetCore.ResponseCompression;
-using PluginHost.Api.Core.Middleware;
+using Gaeco.PluginHost.Api.Core.Middleware;
 using System.IO.Compression;
 
 
-namespace PluginHost.Api.Core.Extensions;
+namespace Gaeco.PluginHost.Api.Core.Extensions;
 
 /// <summary>
 /// Extension methods for configuring various middleware components.

@@ -36,13 +36,13 @@ const PluginUpdateDialog: React.FC<PluginUpdateDialogProps> = ({
 		<Dialog open={open} onClose={onContinue} maxWidth='sm' fullWidth>
 			<DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 				<SystemUpdateAltIcon color='warning' />
-				Module change detected
+				App change detected
 			</DialogTitle>
 			<DialogContent dividers>
 				{message && (
 					<Typography
 						variant='body1'
-						fontWeight='medium'
+						sx={{ fontWeight: 'medium' }}
 						gutterBottom
 					>
 						{message}
@@ -53,9 +53,9 @@ const PluginUpdateDialog: React.FC<PluginUpdateDialogProps> = ({
 					color='text.secondary'
 					sx={{ mt: 1 }}
 				>
-					The list of modules has changed. Loading the latest
+					The list of apps has changed. Loading the latest
 					versions requires reloading the page. Unsaved changes in
-					the module you are currently in will be lost.
+					the app you are currently in will be lost.
 				</Typography>
 				<Typography variant='body2' sx={{ mt: 2 }}>
 					Reload now, or continue with the version you have loaded?

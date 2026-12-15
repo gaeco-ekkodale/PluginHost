@@ -9,11 +9,11 @@
 // under that license.
 
 using FastEndpoints;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Shared.Mappers;
+namespace Gaeco.PluginHost.Api.Shared.Mappers;
 
 /// <summary>
 /// Maps a <see cref="Plugin"/> entity to a <see cref="GetPluginDto"/> response,
@@ -44,12 +44,23 @@ public sealed class PluginMapper(
         return new GetPluginDto
         {
             Id = e.Id,
+            ClientId = e.ClientId,
+            Kind = e.Kind == PluginKind.Viewer ? "viewer" : "app",
             Name = e.DisplayName,
             Description = e.Description,
             Module = e.ExposedModule,
             Route = e.Route,
             Url = $"{protocol}://{host}/api/Plugins/{remoteEntryToken}/{entrypointPath}",
-            IconUrl = !string.IsNullOrEmpty(e.IconPath) ? $"{protocol}://{host}/api/Plugins/{fileToken}/{iconPath}" : null
+            IconUrl = !string.IsNullOrEmpty(e.IconPath) ? $"{protocol}://{host}/api/Plugins/{fileToken}/{iconPath}" : null,
+            Viewer = e.Kind == PluginKind.Viewer
+                ? new GetViewerDto
+                {
+                    Classifications = [.. e.ViewerClassifications],
+                    Formats = [.. e.ViewerFormats],
+                    Indicator = e.ViewerIndicator,
+                    KeepMounted = e.ViewerKeepMounted
+                }
+                : null
         };
     }
 

@@ -11,7 +11,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-namespace PluginHost.Api.Shared.DTOs;
+namespace Gaeco.PluginHost.Api.Shared.DTOs;
 
 public class TokenResponse
 {

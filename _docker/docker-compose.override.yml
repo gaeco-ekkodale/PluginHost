@@ -1,0 +1,47 @@
+# Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+#
+# This file is part of the gaeco platform system.
+#
+# Use of this file is governed by the terms of the license
+# in LICENSE.md at the root of this repository.
+# Unauthorized copying, modification, distribution, or use of this file,
+# via any medium, is strictly prohibited except as expressly permitted
+# under that license.
+
+# Local development: published host ports, http/localhost URLs and build-from-source.
+# `docker compose up` merges this file with docker-compose.yml.
+name: plugin-service
+services:
+  plugin-host-postgres:
+    restart: "no"
+    ports:
+      - "127.0.0.1:6434:5432"
+
+  plugin-host-server:
+    build:
+      context: ..
+      dockerfile: Server/Api/Dockerfile
+      secrets:
+        - nugetconfig
+    restart: "no"
+    ports:
+      - "127.0.0.1:5240:80"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Keycloak__Host: ${KEYCLOAK_URL}
+      PluginJwt__Issuer: http://localhost:5240
+
+  plugin-host-client:
+    build:
+      context: ../Client
+      dockerfile: _docker/Dockerfile
+    restart: "no"
+    ports:
+      - "127.0.0.1:5000:80"
+    environment:
+      VITE_HOST_API_URL: http://localhost:5240
+      VITE_KEYCLOAK_URL: http://${KEYCLOAK_SERVER_HOSTNAME}
+
+secrets:
+  nugetconfig:
+    file: ../../_docker/docker-compose-files/nuget.config

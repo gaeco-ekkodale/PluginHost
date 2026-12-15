@@ -10,14 +10,9 @@
 
 using FastEndpoints.Swagger;
 using Microsoft.Extensions.Options;
-using NSwag;
-using NSwag.Generation.AspNetCore;
-using NSwag.Generation.Processors;
-using NSwag.Generation.Processors.Contexts;
-using PluginHost.Api.Core.Options;
-using PluginHost.Api.Core.Swagger;
+using Gaeco.PluginHost.Api.Core.Options;
 
-namespace PluginHost.Api.Core.Extensions;
+namespace Gaeco.PluginHost.Api.Core.Extensions;
 
 /// <summary>
 /// Extension methods for configuring Swagger documentation.
@@ -41,7 +36,6 @@ public static class SwaggerExtensions
         }
 
         var opts = serviceProvider.GetRequiredService<IOptions<KeycloakOptions>>().Value;
-        var snapshotOpts = serviceProvider.GetRequiredService<IOptions<SnapshotApiKeyOptions>>().Value;
 
         services.SwaggerDocument(o =>
         {
@@ -80,40 +74,9 @@ public static class SwaggerExtensions
                     }
                 });
 
-                s.AddSecurity("snapshotApiKey", new OpenApiSecurityScheme
-                {
-                    Type = OpenApiSecuritySchemeType.ApiKey,
-                    Name = snapshotOpts.HeaderName,
-                    In = OpenApiSecurityApiKeyLocation.Header,
-                    Description = $"API key for plugin snapshot endpoint. Send header '{snapshotOpts.HeaderName}: <key>'."
-                });
-
                 s.OperationProcessors.Add(new NSwag.Generation.Processors.Security.AspNetCoreOperationSecurityScopeProcessor("oauth2"));
-                s.OperationProcessors.Add(new SnapshotApiKeyOperationProcessor());
             };
         });
-    }
-
-    /// <summary>
-    /// Adds the snapshotApiKey security requirement to any endpoint decorated with
-    /// <see cref="SnapshotApiKeyAuthAttribute"/> via <c>Description(b => b.WithMetadata(...))</c>.
-    /// </summary>
-    private sealed class SnapshotApiKeyOperationProcessor : IOperationProcessor
-    {
-        public bool Process(OperationProcessorContext context)
-        {
-            var apiCtx = context as AspNetCoreOperationProcessorContext;
-            var hasAttr = apiCtx?.ApiDescription?.ActionDescriptor?.EndpointMetadata
-                .OfType<SnapshotApiKeyAuthAttribute>()
-                .Any() ?? false;
-
-            if (!hasAttr) return true;
-
-            var op = context.OperationDescription.Operation;
-            op.Security ??= [];
-            op.Security.Add(new OpenApiSecurityRequirement { { "snapshotApiKey", [] } });
-            return true;
-        }
     }
 
     /// <summary>

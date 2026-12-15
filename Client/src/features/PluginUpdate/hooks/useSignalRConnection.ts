@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { HubConnectionBuilder } from '@microsoft/signalr'
 
 export interface SignalREvent {
@@ -27,8 +27,9 @@ export interface SignalREvent {
 }
 
 const pluginHostUrl = import.meta.env.VITE_HOST_API_URL
-const signalRHubPath = import.meta.env.VITE_SIGNALR_PATH
-const signalREvent = import.meta.env.VITE_SIGNALR_PLUGIN_EVENT
+// The server maps its hub at /hub (Program.cs) and sends SignalRMessaging:PluginEvent (appsettings.json).
+const signalRHubPath = '/hub'
+const signalREvent = 'PluginChange'
 
 /**
  * Custom hook to manage SignalR connection for plugin updates
@@ -37,8 +38,8 @@ const signalREvent = import.meta.env.VITE_SIGNALR_PLUGIN_EVENT
 export const useSignalRConnection = (
 	onPluginUpdate: (event: SignalREvent) => void
 ) => {
-	const onPluginUpdateRef = useRef(onPluginUpdate)
-	onPluginUpdateRef.current = onPluginUpdate
+	// Always calls the latest callback without reconnecting when it changes.
+	const onPluginUpdateEvent = useEffectEvent(onPluginUpdate)
 
 	useEffect(() => {
 		let isMounted = true
@@ -60,7 +61,7 @@ export const useSignalRConnection = (
 					'operation' in firstArg &&
 					'message' in firstArg
 				) {
-					onPluginUpdateRef.current(firstArg as SignalREvent)
+					onPluginUpdateEvent(firstArg as SignalREvent)
 					return
 				}
 
@@ -70,14 +71,14 @@ export const useSignalRConnection = (
 					'operation' in secondArg &&
 					'message' in secondArg
 				) {
-					onPluginUpdateRef.current(secondArg as SignalREvent)
+					onPluginUpdateEvent(secondArg as SignalREvent)
 					return
 				}
 
 				const operation = typeof args[0] === 'string' ? args[0] : ''
 				const message = typeof args[1] === 'string' ? args[1] : ''
 
-				onPluginUpdateRef.current({
+				onPluginUpdateEvent({
 					changeType: 'catalog',
 					operation,
 					message,

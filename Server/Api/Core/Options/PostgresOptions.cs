@@ -10,7 +10,7 @@
 
 using System.ComponentModel.DataAnnotations;
 
-namespace PluginHost.Api.Core.Options;
+namespace Gaeco.PluginHost.Api.Core.Options;
 
 /// <summary>
 /// Configuration options for PostgreSQL database connection.
@@ -28,7 +28,7 @@ public class PostgresOptions
     /// Can be a hostname, IP address, or "localhost".
     /// </summary>
     /// <example>localhost</example>
-    [RegularExpression(@"^(localhost|[a-zA-Z0-9.-]+)$", ErrorMessage = "Value for {0} must be a valid host.")]
+    [RegularExpression(@"^(localhost|[a-zA-Z0-9._-]+)$", ErrorMessage = "Value for {0} must be a valid host.")]
     public string Host { get; set; } = "localhost";
 
     /// <summary>

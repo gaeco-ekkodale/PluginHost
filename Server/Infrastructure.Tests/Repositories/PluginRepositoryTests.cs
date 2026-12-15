@@ -8,11 +8,11 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using FluentAssertions;
-using PluginHost.Domain.Models;
-using PluginHost.Infrastructure.Repositories;
+using Shouldly;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Infrastructure.Repositories;
 
-namespace PluginHost.Infrastructure.Tests.Repositories;
+namespace Gaeco.PluginHost.Infrastructure.Tests.Repositories;
 
 public class PluginRepositoryTests
 {
@@ -41,9 +41,9 @@ public class PluginRepositoryTests
 
         // Assert – every field must survive the round-trip to the store
         var stored = db.Plugins.Single(p => p.Id == "plugin-a");
-        stored.DisplayName.Should().Be("My Plugin");
-        stored.GroupId.Should().Be(groupId);
-        stored.Route.Should().Be("/plugin-a");
+        stored.DisplayName.ShouldBe("My Plugin");
+        stored.GroupId.ShouldBe(groupId);
+        stored.Route.ShouldBe("/plugin-a");
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class PluginRepositoryTests
         var act = () => sut.AddPlugin(MakePlugin("dup"));
 
         // Assert
-        act.Should().Throw<Exception>();
+        Should.Throw<Exception>(act);
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public class PluginRepositoryTests
         var result = sut.GetPluginById("plugin-a");
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Id.Should().Be("plugin-a");
-        result.DisplayName.Should().Be("My Plugin");
+        result.ShouldNotBeNull();
+        result!.Id.ShouldBe("plugin-a");
+        result.DisplayName.ShouldBe("My Plugin");
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class PluginRepositoryTests
         var result = sut.GetPluginById("missing");
 
         // Assert
-        result.Should().BeNull();
+        result.ShouldBeNull();
     }
 
     [Fact]
@@ -106,9 +106,9 @@ public class PluginRepositoryTests
         var result = sut.GetAllPlugins();
 
         // Assert – both plugins are returned with the correct IDs
-        result.Should().HaveCount(2);
-        result.Should().Contain(p => p.Id == "a");
-        result.Should().Contain(p => p.Id == "b");
+        result.Count.ShouldBe(2);
+        result.ShouldContain(p => p.Id == "a");
+        result.ShouldContain(p => p.Id == "b");
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class PluginRepositoryTests
         var result = sut.GetAllPlugins();
 
         // Assert
-        result.Should().BeEmpty();
+        result.ShouldBeEmpty();
     }
 
     [Fact]
@@ -138,8 +138,8 @@ public class PluginRepositoryTests
         sut.DeletePlugin("to-delete");
 
         // Assert
-        db.Plugins.Should().NotContain(p => p.Id == "to-delete");
-        db.Plugins.Should().Contain(p => p.Id == "keep");
+        db.Plugins.ShouldNotContain(p => p.Id == "to-delete");
+        db.Plugins.ShouldContain(p => p.Id == "keep");
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class PluginRepositoryTests
 
         // Act & Assert
         var act = () => sut.DeletePlugin("non-existent");
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Fact]
@@ -168,8 +168,8 @@ public class PluginRepositoryTests
 
         // Assert – both GroupId and Order must be updated
         var updated = db.Plugins.Single(p => p.Id == "plugin-a");
-        updated.GroupId.Should().Be(groupId);
-        updated.Order.Should().Be(3);
+        updated.GroupId.ShouldBe(groupId);
+        updated.Order.ShouldBe(3);
     }
 
     [Fact]
@@ -190,8 +190,8 @@ public class PluginRepositoryTests
         ]);
 
         // Assert
-        db.Plugins.Single(p => p.Id == "plugin-a").Order.Should().Be(0);
-        db.Plugins.Single(p => p.Id == "plugin-b").Order.Should().Be(1);
+        db.Plugins.Single(p => p.Id == "plugin-a").Order.ShouldBe(0);
+        db.Plugins.Single(p => p.Id == "plugin-b").Order.ShouldBe(1);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class PluginRepositoryTests
         var act = () => sut.PatchPluginOrders([new PluginOrderPatch("missing", Guid.NewGuid(), 0)]);
 
         // Assert – the exception message must identify the problematic ID
-        act.Should().Throw<ArgumentException>().WithMessage("*missing*");
+        Should.Throw<ArgumentException>(act).Message.ShouldContain("missing");
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public class PluginRepositoryTests
 
         // Act & Assert
         var act = () => sut.ReorderPluginsByIndices(["a", "b"]);
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Fact]
@@ -234,6 +234,6 @@ public class PluginRepositoryTests
         var act = () => sut.ReorderPluginsByIndices(["a", "unknown"]);
 
         // Assert
-        act.Should().Throw<ArgumentException>();
+        Should.Throw<ArgumentException>(act);
     }
 }

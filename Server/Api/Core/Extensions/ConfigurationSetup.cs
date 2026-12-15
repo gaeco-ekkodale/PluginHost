@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -11,9 +11,9 @@
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.Extensions.Options;
-using PluginHost.Api.Core.Options;
+using Gaeco.PluginHost.Api.Core.Options;
 
-namespace PluginHost.Api.Core.Extensions;
+namespace Gaeco.PluginHost.Api.Core.Extensions;
 
 /// <summary>
 /// Extension methods for setting up application configuration.
@@ -50,8 +50,8 @@ public static class ConfigurationSetup
              .ValidateFluently()
              .ValidateOnStart();
 
-        services.AddOptions<SnapshotApiKeyOptions>()
-            .Bind(configuration.GetSection(SnapshotApiKeyOptions.SectionName));
+        services.AddOptions<PlatformConfigOptions>()
+            .Bind(configuration.GetSection(PlatformConfigOptions.SectionName));
 
         return services;
     }

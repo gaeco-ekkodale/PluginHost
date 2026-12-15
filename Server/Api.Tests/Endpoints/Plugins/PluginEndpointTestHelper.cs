@@ -10,13 +10,13 @@
 
 using System.Reflection;
 using FastEndpoints;
-using PluginHost.Api.Shared.Mappers;
-using PluginHost.API.Services.Interfaces;
+using Gaeco.PluginHost.Api.Shared.Mappers;
+using Gaeco.PluginHost.Api.Services.Interfaces;
 using NSubstitute;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 
-namespace PluginHost.Api.Tests.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.Plugins;
 
 /// <summary>
 /// Injects a <see cref="PluginMapper"/> into an endpoint that uses it as a mapper field.

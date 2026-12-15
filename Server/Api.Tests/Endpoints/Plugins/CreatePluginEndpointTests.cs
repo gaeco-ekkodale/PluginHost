@@ -10,11 +10,11 @@
 
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.Plugins;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Endpoints.Plugins;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Tests.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.Plugins;
 
 public class CreatePluginEndpointTests
 {
@@ -45,7 +45,7 @@ public class CreatePluginEndpointTests
         var request = ValidRequest();
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);
@@ -63,11 +63,12 @@ public class CreatePluginEndpointTests
         var request = ValidRequest();
 
         // Act
-        await _endpoint.HandleAsync(request, default);
+        await _endpoint.HandleAsync(request, TestContext.Current.CancellationToken);
 
         // Assert – every request field must survive the mapping unchanged
         Assert.NotNull(captured);
-        Assert.Equal("my-plugin", captured!.Id);
+        Assert.Equal("my-plugin/MyModule", captured!.Id);
+        Assert.Equal("my-plugin", captured.ClientId);
         Assert.Equal("My Plugin", captured.DisplayName);
         Assert.Equal("./MyModule", captured.ExposedModule);
         Assert.Equal("/my-plugin", captured.Route);

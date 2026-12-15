@@ -22,10 +22,10 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { hasAuthParams, useAuth } from 'react-oidc-context'
 import {
 	describeAuthError,
+	ensureSignedIn,
 	handleAuthFailure,
 	isUnrecoverableAuthError,
 	restartSignIn,
-	signOut,
 	useAuthSessionState,
 } from './auth/authSession'
 interface ProtectedAppProps {
@@ -77,6 +77,13 @@ const AuthScreen: React.FC<{
 	</Container>
 )
 
+/** The way back from every dead end in here. */
+const SignInButton: React.FC<{ label: string }> = ({ label }) => (
+	<Button variant='contained' onClick={() => void restartSignIn()}>
+		{label}
+	</Button>
+)
+
 const FullScreenSpinner: React.FC<{ label: string }> = ({ label }) => (
 	<Box
 		sx={{
@@ -98,15 +105,18 @@ export const ProtectedApp: React.FC<ProtectedAppProps> = ({ children }) => {
 	const auth = useAuth()
 	const session = useAuthSessionState()
 
-	const [hasTriedSignin, setHasTriedSignin] = useState(false)
 	const [hasAuthenticatedSession, setHasAuthenticatedSession] =
 		useState(false)
 
-	useEffect(() => {
-		if (auth.isAuthenticated && auth.user?.access_token) {
-			setHasAuthenticatedSession(true)
-		}
-	}, [auth.isAuthenticated, auth.user?.access_token])
+	// Set while rendering, not in an effect: the silent-refresh check below reads
+	// it in the same render that first sees the session.
+	if (
+		!hasAuthenticatedSession &&
+		auth.isAuthenticated &&
+		auth.user?.access_token
+	) {
+		setHasAuthenticatedSession(true)
+	}
 
 	const isSilentRefreshInProgress =
 		hasAuthenticatedSession &&
@@ -144,28 +154,33 @@ export const ProtectedApp: React.FC<ProtectedAppProps> = ({ children }) => {
 		session.status,
 	])
 
+	/**
+	 * No session at all, e.g. a first visit. Routed through authSession rather
+	 * than auth.signinRedirect() so it takes the same path as a recovery: the
+	 * loop guard applies, the status moves off 'active' before this effect can
+	 * run again, and the other windows are told to wait instead of racing us to
+	 * Keycloak.
+	 */
 	useEffect(() => {
 		if (session.status !== 'active') return
 		if (
-			!(
-				hasAuthParams() ||
-				auth.isAuthenticated ||
-				auth.activeNavigator ||
-				auth.isLoading ||
-				auth.error ||
-				auth.user ||
-				hasTriedSignin
-			)
+			hasAuthParams() ||
+			auth.isAuthenticated ||
+			auth.activeNavigator ||
+			auth.isLoading ||
+			auth.error ||
+			auth.user
 		) {
-			auth.signinRedirect()
-			setHasTriedSignin(true)
+			return
 		}
+
+		void ensureSignedIn()
 	}, [
 		auth.isAuthenticated,
 		auth.activeNavigator,
 		auth.isLoading,
 		auth.user,
-		hasTriedSignin,
+		auth.error,
 		session.status,
 	])
 
@@ -173,7 +188,41 @@ export const ProtectedApp: React.FC<ProtectedAppProps> = ({ children }) => {
 		return <FullScreenSpinner label='Signing out…' />
 	}
 
-	// The session ended repeatedly right after signing in - stop redirecting and
+	if (session.status === 'signing-in') {
+		return <FullScreenSpinner label='Signing in…' />
+	}
+
+	// Another window is re-authenticating. Sitting this out is the point: the
+	// session is shared, so its sign-in restores this window too, while a second
+	// redirect would only race it.
+	if (session.status === 'waiting') {
+		return (
+			<AuthScreen
+				title='Signing in'
+				severity='info'
+				message='Another window is signing you in.'
+				hint='This window continues on its own as soon as that is done.'
+				actions={<SignInButton label='Sign in here instead' />}
+			/>
+		)
+	}
+
+	// The session ended somewhere else, or nobody finished the sign-in that was
+	// under way. Either way this window has no session and no reason to redirect
+	// on its own - the user decides when to come back.
+	if (session.status === 'signed-out') {
+		return (
+			<AuthScreen
+				title='Signed out'
+				severity='info'
+				message='Your session has ended.'
+				hint='Sign in again - here or in any other window - and this one continues on its own.'
+				actions={<SignInButton label='Sign in' />}
+			/>
+		)
+	}
+
+	// The session died repeatedly right after signing in - stop redirecting and
 	// let the user decide, otherwise the shell bounces to Keycloak forever.
 	if (session.status === 'failed') {
 		return (
@@ -182,22 +231,7 @@ export const ProtectedApp: React.FC<ProtectedAppProps> = ({ children }) => {
 				severity='error'
 				message='Your session is no longer valid.'
 				hint={`Signing in again did not restore a working session. Please try once more or contact your administrator.${session.reason ? ` Technical detail: ${session.reason}` : ''}`}
-				actions={
-					<>
-						<Button
-							variant='contained'
-							onClick={() => void restartSignIn()}
-						>
-							Sign in again
-						</Button>
-						<Button
-							variant='outlined'
-							onClick={() => void signOut()}
-						>
-							Sign out
-						</Button>
-					</>
-				}
+				actions={<SignInButton label='Sign in again' />}
 			/>
 		)
 	}
@@ -214,22 +248,12 @@ export const ProtectedApp: React.FC<ProtectedAppProps> = ({ children }) => {
 				severity='error'
 				message={describeAuthError(auth.error) || auth.error.message}
 				hint='Please try again in a moment, or contact your administrator.'
-				actions={
-					<>
-						<Button
-							variant='contained'
-							onClick={() => void restartSignIn()}
-						>
-							Sign in again
-						</Button>
-						<Button
-							variant='outlined'
-							onClick={() => void signOut()}
-						>
-							Sign out
-						</Button>
-					</>
-				}
+				// No sign-out button here on purpose: on this screen the session
+				// is already suspect, and a logout redirect with a stale
+				// id_token_hint is exactly what makes Keycloak ask the user to
+				// confirm. Signing in again clears the local state and goes
+				// straight to the login form.
+				actions={<SignInButton label='Sign in again' />}
 			/>
 		)
 	}
@@ -251,14 +275,7 @@ export const ProtectedApp: React.FC<ProtectedAppProps> = ({ children }) => {
 			severity='warning'
 			message='Sign-in was not possible.'
 			hint='If the problem persists, please contact your administrator.'
-			actions={
-				<Button
-					variant='contained'
-					onClick={() => void restartSignIn()}
-				>
-					Sign in
-				</Button>
-			}
+			actions={<SignInButton label='Sign in' />}
 		/>
 	)
 }

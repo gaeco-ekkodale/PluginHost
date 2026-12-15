@@ -11,31 +11,38 @@
 using System.Security.Claims;
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.PluginMenu;
-using PluginHost.Api.Tests.Endpoints.Plugins;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Endpoints.PluginMenu;
+using Gaeco.PluginHost.Api.Tests.Endpoints.Plugins;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Tests.Endpoints.PluginMenu;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.PluginMenu;
 
 public class GetPluginMenuEndpointTests
 {
     private readonly IPluginGroupService _pluginGroupService;
     private readonly IPluginRepository _pluginRepository;
+    private readonly IUserMenuLayoutRepository _userMenuLayouts;
 
     public GetPluginMenuEndpointTests()
     {
         _pluginGroupService = Substitute.For<IPluginGroupService>();
         _pluginRepository = Substitute.For<IPluginRepository>();
+        _userMenuLayouts = Substitute.For<IUserMenuLayoutRepository>();
     }
 
-    private GetPluginMenu CreateEndpointWithLicenses(params string[] licenseIds)
+    private GetPluginMenu CreateEndpointWithLicenses(params string[] licenseIds) =>
+        CreateEndpoint(userId: null, licenseIds);
+
+    private GetPluginMenu CreateEndpoint(string? userId, params string[] licenseIds)
     {
         var mapper = PluginEndpointTestHelper.CreateMapper();
-        var endpoint = Factory.Create<GetPluginMenu>(_pluginGroupService, _pluginRepository, mapper);
+        var endpoint = Factory.Create<GetPluginMenu>(_pluginGroupService, _pluginRepository, _userMenuLayouts, mapper);
 
-        var claims = licenseIds.Select(id => new Claim("aud", id)).ToArray();
+        var claims = licenseIds.Select(id => new Claim("aud", id))
+            .Concat(userId is null ? [] : [new Claim("sub", userId)])
+            .ToArray();
         var identity = new ClaimsIdentity(claims, authenticationType: "Test");
         endpoint.HttpContext.User = new ClaimsPrincipal(identity);
 
@@ -53,7 +60,7 @@ public class GetPluginMenuEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses();
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – B (Order=1) must come before A (Order=2)
         Assert.Equal(200, endpoint.HttpContext.Response.StatusCode);
@@ -77,7 +84,7 @@ public class GetPluginMenuEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("plugin-a");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – the plugin appears in the correct group
         var menu = endpoint.Response.ToList();
@@ -85,6 +92,28 @@ public class GetPluginMenuEndpointTests
         Assert.Equal("Group1", menu[0].Name);
         Assert.Single(menu[0].Plugins);
         Assert.Equal("plugin-a", menu[0].Plugins[0].Id);
+    }
+
+    /// <summary>The menu shows the apps of a licensed client; its viewers open next to an app.</summary>
+    [Fact]
+    public async Task HandleAsync_ShowsAppsOfALicensedClient_AndNoViewers()
+    {
+        var groupId = Guid.NewGuid();
+        var app = PluginTestData.Create("app-aasx/App");
+        app.GroupId = groupId;
+        var viewer = PluginTestData.Create("app-aasx/AasViewer");
+        viewer.Kind = PluginKind.Viewer;
+        viewer.Route = null;
+
+        _pluginGroupService.GetAllPluginGroups().Returns([new PluginGroup { GroupId = groupId, Name = "G", Order = 0 }]);
+        _pluginRepository.GetAllPlugins().Returns([app, viewer]);
+
+        var endpoint = CreateEndpointWithLicenses("app-aasx");
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
+
+        var shown = Assert.Single(Assert.Single(endpoint.Response).Plugins);
+        Assert.Equal("app-aasx/App", shown.Id);
+        Assert.Equal("app-aasx", shown.ClientId);
     }
 
     [Fact]
@@ -102,7 +131,7 @@ public class GetPluginMenuEndpointTests
 
         // Act – user is licensed for both
         var endpoint = CreateEndpointWithLicenses("plugin-first", "plugin-second");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – plugin with Order=0 (second) must come before Order=1 (first)
         var plugins = endpoint.Response.First().Plugins;
@@ -124,7 +153,7 @@ public class GetPluginMenuEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("plugin-a");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – only the licensed plugin is in the menu
         var groupDto = endpoint.Response.First();
@@ -146,7 +175,7 @@ public class GetPluginMenuEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("orphan");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – the known group has an empty Plugins list; the orphaned plugin does not appear
         var groupDto = endpoint.Response.First();
@@ -166,7 +195,7 @@ public class GetPluginMenuEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses();
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – group is present but empty
         var groupDto = endpoint.Response.First();
@@ -182,10 +211,40 @@ public class GetPluginMenuEndpointTests
 
         // Act
         var endpoint = CreateEndpointWithLicenses("plugin-a");
-        await endpoint.HandleAsync(default);
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, endpoint.HttpContext.Response.StatusCode);
         Assert.Empty(endpoint.Response);
+    }
+
+    [Fact]
+    public async Task HandleAsync_LaysTheCallersOwnArrangementOverTheDefault()
+    {
+        // Arrange – by default both plugins are in one group; the caller moved b into a group of their own
+        var groupId = Guid.NewGuid();
+        var ownGroupId = Guid.NewGuid();
+        var a = PluginTestData.Create("plugin-a");
+        var b = PluginTestData.Create("plugin-b");
+        a.GroupId = groupId;
+        b.GroupId = groupId;
+        b.Order = 1;
+        _pluginGroupService.GetAllPluginGroups().Returns([new PluginGroup { GroupId = groupId, Name = "Default", Order = 0 }]);
+        _pluginRepository.GetAllPlugins().Returns([a, b]);
+        _userMenuLayouts.GetLayout("user-1").Returns(new UserMenuLayout
+        {
+            UserId = "user-1",
+            Groups = [new UserMenuGroup(ownGroupId, "Mine", ["plugin-b"])],
+        });
+
+        // Act
+        var endpoint = CreateEndpoint("user-1", "plugin-a", "plugin-b");
+        await endpoint.HandleAsync(TestContext.Current.CancellationToken);
+
+        // Assert – the caller's group first, the plugin they did not place stays in its default group
+        var menu = endpoint.Response.ToList();
+        Assert.Equal(["Mine", "Default"], menu.Select(g => g.Name));
+        Assert.Equal(["plugin-b"], menu[0].Plugins.Select(p => p.Id));
+        Assert.Equal(["plugin-a"], menu[1].Plugins.Select(p => p.Id));
     }
 }

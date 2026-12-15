@@ -10,14 +10,14 @@
 
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using PluginHost.Api.Core.Options;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.API.Services.Interfaces;
+using Gaeco.PluginHost.Api.Core.Options;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Services.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
-namespace PluginHost.API.Services;
+namespace Gaeco.PluginHost.Api.Services;
 
 /// <summary>
 /// Implementation of the ISignedUrlService interface.
@@ -27,6 +27,7 @@ public class SignedUrlService : ISignedUrlService
 {
     private readonly PluginJwtOptions _options;
     private readonly ILogger<SignedUrlService> _logger;
+    private readonly TimeProvider _clock;
     private const string PLUGIN_ID_CLAIM = nameof(PluginToken.PluginId);
     private const string FILENAME_CLAIM = nameof(PluginToken.Filename);
 
@@ -35,16 +36,28 @@ public class SignedUrlService : ISignedUrlService
     /// </summary>
     /// <param name="options">The plugin JWT options</param>
     /// <param name="logger">The logger</param>
-    public SignedUrlService(IOptions<PluginJwtOptions> options, ILogger<SignedUrlService> logger)
+    /// <param name="clock">The clock the token window is taken from</param>
+    public SignedUrlService(IOptions<PluginJwtOptions> options, ILogger<SignedUrlService> logger, TimeProvider? clock = null)
     {
         _options = options.Value;
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
     }
+
+    /// <summary>
+    /// Tokens are issued per UTC day, so the same claims give the same token, and the same URL, all day long:
+    /// the browser can cache a plugin's files under it. Each token is valid for at least a day.
+    /// </summary>
+    public static readonly TimeSpan Window = TimeSpan.FromDays(1);
+
+    /// <summary>How long a token is valid from the start of its window.</summary>
+    public static readonly TimeSpan Lifetime = 2 * Window;
 
     /// <inheritdoc />
     public string GenerateToken(PluginToken pluginToken)
     {
-        var tokenHandler = new JwtSecurityTokenHandler();
+        // Without this the handler stamps iat and nbf with the current second.
+        var tokenHandler = new JwtSecurityTokenHandler { SetDefaultTimesOnTokenCreation = false };
         var key = Encoding.ASCII.GetBytes(_options.Secret);
 
         var claims = new List<Claim>
@@ -58,10 +71,15 @@ public class SignedUrlService : ISignedUrlService
             claims.Add(new Claim(FILENAME_CLAIM, pluginToken.Filename));
         }
 
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var windowStart = new DateTime(now.Ticks - now.Ticks % Window.Ticks, DateTimeKind.Utc);
+
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(claims),
-            Expires = DateTime.UtcNow.AddHours(24),
+            IssuedAt = windowStart,
+            NotBefore = windowStart,
+            Expires = windowStart + Lifetime,
             Issuer = _options.Issuer,
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
         };

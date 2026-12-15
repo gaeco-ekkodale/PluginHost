@@ -9,11 +9,11 @@
 // under that license.
 
 using FastEndpoints;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.Api.Shared.Mappers;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Shared.Mappers;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Endpoints.Plugins;
 
 /// <summary>
 /// Returns all registered plugins including their signed icon URLs.
@@ -41,11 +41,11 @@ public class GetAllPlugins(IPluginRepository pluginRepository, PluginMapper plug
 
         if (plugins.Count == 0)
         {
-            await SendOkAsync(Enumerable.Empty<GetPluginDto>(), ct);
+            await Send.OkAsync(Enumerable.Empty<GetPluginDto>(), ct);
             return;
         }
 
         var dtos = plugins.Select(p => pluginMapper.FromEntityWithoutRemoteEntry(p));
-        await SendOkAsync(dtos, ct);
+        await Send.OkAsync(dtos, ct);
     }
 }

@@ -8,34 +8,43 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import React, { useEffect, useRef, useState } from 'react'
-import { Divider, IconButton, Tooltip } from '@mui/material'
+import React, { useState } from 'react'
+import { Box, IconButton, InputBase, Tooltip, Typography } from '@mui/material'
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
-import DeleteIcon from '@mui/icons-material/Delete'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import {
 	SortableContext,
-	rectSortingStrategy,
 	useSortable,
+	verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { DraftGroup } from './types'
 import SortablePlugin from './SortablePlugin'
+import { MUTED, groupColumnSx, groupLabelSx } from './appTileStyles'
 
 interface Props {
 	sortId: string
 	group: DraftGroup
-	gi: number
+	/** An app is dragged over this group: it is where it would land. */
+	highlighted: boolean
+	isSelected: (route: string) => boolean
+	/** The apps that cannot be opened right now, by id. */
+	unavailable: ReadonlySet<string>
 	onRename: (groupId: string, newName: string) => void
 	onDelete: (groupId: string) => void
 }
 
 /**
- * Sortable group container used in app-menu edit mode.
+ * A group while the menu is arranged, laid out as in the menu: its label, renamed by a click on
+ * it, then its apps. The grip beside the label moves the whole group; an empty group can be
+ * deleted.
  */
 const SortableGroup: React.FC<Props> = ({
 	sortId,
 	group,
-	gi,
+	highlighted,
+	isSelected,
+	unavailable,
 	onRename,
 	onDelete,
 }) => {
@@ -48,106 +57,169 @@ const SortableGroup: React.FC<Props> = ({
 		isDragging,
 	} = useSortable({ id: sortId })
 	const pluginSortIds = group.plugins.map(p => `p:${group.groupId}:${p.id}`)
-	const [editingName, setEditingName] = useState(false)
+	const [editing, setEditing] = useState(false)
 	const [nameValue, setNameValue] = useState(group.name)
-	const inputRef = useRef<HTMLInputElement>(null)
 
-	useEffect(() => {
-		if (editingName) inputRef.current?.focus()
-	}, [editingName])
-
-	useEffect(() => {
+	// Follow outside renames - adjusted during render instead of in an effect.
+	const [prevGroupName, setPrevGroupName] = useState(group.name)
+	if (group.name !== prevGroupName) {
+		setPrevGroupName(group.name)
 		setNameValue(group.name)
-	}, [group.name])
+	}
 
-	/**
-	 * Commits a renamed group title if it contains a meaningful change.
-	 */
+	/** Commits a renamed group title if it contains a meaningful change. */
 	const commitRename = () => {
-		setEditingName(false)
+		setEditing(false)
 		const trimmed = nameValue.trim()
 		if (trimmed && trimmed !== group.name) onRename(group.groupId, trimmed)
 		else setNameValue(group.name)
 	}
 
+	const empty = group.plugins.length === 0
+
 	return (
-		<div
+		<Box
 			ref={setNodeRef}
-			style={{
-				transform: CSS.Transform.toString(transform),
-				transition,
-				opacity: isDragging ? 0.3 : 1,
+			style={{ transform: CSS.Translate.toString(transform), transition }}
+			sx={{
+				...groupColumnSx,
+				borderRadius: '12px',
+				outline: highlighted
+					? '1.5px dashed #9AA3B2'
+					: '1.5px dashed transparent',
+				outlineOffset: 2,
+				opacity: isDragging ? 0.4 : 1,
+				'& .group-tools': { opacity: 0 },
+				'&:hover .group-tools, &:focus-within .group-tools': {
+					opacity: 1,
+				},
 			}}
 		>
-			{gi > 0 && <Divider />}
-			<div className='flex items-center gap-1 p-1 text-gray-400'>
-				<span className='cursor-grab' {...attributes} {...listeners}>
-					<DragIndicatorIcon fontSize='small' />
-				</span>
-				{editingName ? (
-					<input
-						ref={inputRef}
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					minHeight: 26,
+					pr: 0.5,
+				}}
+			>
+				{editing ? (
+					<InputBase
+						autoFocus
 						value={nameValue}
 						onChange={e => setNameValue(e.target.value)}
 						onBlur={commitRename}
 						onKeyDown={e => {
 							if (e.key === 'Enter') commitRename()
 							if (e.key === 'Escape') {
+								e.stopPropagation()
 								setNameValue(group.name)
-								setEditingName(false)
+								setEditing(false)
 							}
 						}}
-						className='flex-1 rounded border border-gray-300 px-1 py-0.5 text-xs font-semibold tracking-wide text-gray-500 uppercase outline-none focus:border-blue-400'
+						inputProps={{ 'aria-label': 'Group name' }}
+						sx={{
+							...groupLabelSx,
+							flex: 1,
+							mx: 0.5,
+							px: 0.5,
+							py: 0,
+							border: '1px solid #D5DAE3',
+							borderRadius: '6px',
+							'& input': { p: '2px 0' },
+						}}
 					/>
 				) : (
-					<Tooltip title='Umbenennen'>
-						<span
-							className='flex-1 cursor-pointer text-xs font-semibold tracking-wide uppercase hover:text-gray-600'
-							onClick={() => setEditingName(true)}
+					<Tooltip title='Rename' enterDelay={500} describeChild>
+						<Typography
+							component='button'
+							onClick={() => setEditing(true)}
+							sx={{
+								...groupLabelSx,
+								flex: 1,
+								textAlign: 'left',
+								border: 0,
+								bgcolor: 'transparent',
+								cursor: 'text',
+								fontFamily: 'inherit',
+								borderRadius: '6px',
+								'&:hover': { bgcolor: '#F5F7FA' },
+							}}
 						>
 							{group.name || 'Group'}
-						</span>
+						</Typography>
 					</Tooltip>
 				)}
-				<Tooltip
-					title={
-						group.plugins.length === 0
-							? 'Delete group'
-							: 'Move all apps out of this group first'
-					}
+				<Box
+					className='group-tools'
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						transition: 'opacity 0.1s',
+					}}
 				>
-					<span>
-						<IconButton
-							size='small'
-							onClick={() => onDelete(group.groupId)}
-							disabled={group.plugins.length > 0}
+					{empty && (
+						<Tooltip title='Delete group'>
+							<IconButton
+								size='small'
+								aria-label='Delete group'
+								onClick={() => onDelete(group.groupId)}
+							>
+								<DeleteOutlinedIcon sx={{ fontSize: 18 }} />
+							</IconButton>
+						</Tooltip>
+					)}
+					<Tooltip title='Move group'>
+						<Box
+							component='span'
+							{...attributes}
+							{...listeners}
+							aria-label={`Move group ${group.name}`}
+							sx={{
+								display: 'grid',
+								placeItems: 'center',
+								p: 0.5,
+								cursor: 'grab',
+								color: MUTED,
+								touchAction: 'none',
+							}}
 						>
-							<DeleteIcon fontSize='small' />
-						</IconButton>
-					</span>
-				</Tooltip>
-			</div>
+							<DragIndicatorIcon sx={{ fontSize: 18 }} />
+						</Box>
+					</Tooltip>
+				</Box>
+			</Box>
 			<SortableContext
 				items={pluginSortIds}
-				strategy={rectSortingStrategy}
+				strategy={verticalListSortingStrategy}
 			>
-				<div className='grid min-h-16 min-w-90 grid-cols-3 gap-2 p-2'>
-					{group.plugins.length === 0 ? (
-						<div className='col-span-3 flex items-center justify-center rounded-lg border-2 border-dashed border-gray-200 py-3 text-xs text-gray-400'>
-							Apps hierher ziehen
-						</div>
-					) : (
-						group.plugins.map(plugin => (
-							<SortablePlugin
-								key={plugin.id}
-								sortId={`p:${group.groupId}:${plugin.id}`}
-								plugin={plugin}
-							/>
-						))
-					)}
-				</div>
+				{empty ? (
+					<Box
+						sx={{
+							height: 52,
+							display: 'grid',
+							placeItems: 'center',
+							borderRadius: '10px',
+							border: '1.5px dashed #D5DAE3',
+							fontSize: 12,
+							color: MUTED,
+						}}
+					>
+						Drop apps here
+					</Box>
+				) : (
+					group.plugins.map(plugin => (
+						<SortablePlugin
+							key={plugin.id}
+							sortId={`p:${group.groupId}:${plugin.id}`}
+							plugin={plugin}
+							active={isSelected(plugin.route)}
+							unavailable={unavailable.has(plugin.id)}
+						/>
+					))
+				)}
 			</SortableContext>
-		</div>
+		</Box>
 	)
 }
 

@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -11,11 +11,11 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PluginHost.Api.Core.Options;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.API.Services;
+using Gaeco.PluginHost.Api.Core.Options;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Services;
 
-namespace PluginHost.Api.Tests.Services;
+namespace Gaeco.PluginHost.Api.Tests.Services;
 
 public class SignedUrlServiceTests
 {
@@ -159,5 +159,49 @@ public class SignedUrlServiceTests
 
         // Assert
         Assert.Null(result);
+    }
+
+    // ---------- Token window ----------
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private static SignedUrlService At(DateTimeOffset now) =>
+        new(Options.Create(new PluginJwtOptions { Secret = TestSecret, Issuer = TestIssuer }), Substitute.For<ILogger<SignedUrlService>>(), new FixedClock(now));
+
+    [Fact]
+    public void GenerateToken_IsTheSame_AllDay()
+    {
+        var morning = At(new DateTimeOffset(2026, 12, 1, 0, 0, 1, TimeSpan.Zero)).GenerateToken(new PluginToken { PluginId = "p" });
+        var evening = At(new DateTimeOffset(2026, 12, 1, 23, 59, 59, TimeSpan.Zero)).GenerateToken(new PluginToken { PluginId = "p" });
+
+        Assert.Equal(morning, evening);
+    }
+
+    [Fact]
+    public void GenerateToken_Changes_TheNextDay()
+    {
+        var today = At(new DateTimeOffset(2026, 12, 1, 23, 59, 59, TimeSpan.Zero)).GenerateToken(new PluginToken { PluginId = "p" });
+        var tomorrow = At(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero)).GenerateToken(new PluginToken { PluginId = "p" });
+
+        Assert.NotEqual(today, tomorrow);
+    }
+
+    [Fact]
+    public void ATokenIssued23HoursAgo_IsStillValid()
+    {
+        var raw = At(DateTimeOffset.UtcNow.AddHours(-23)).GenerateToken(new PluginToken { PluginId = "p" });
+
+        Assert.NotNull(CreateSut().ValidateJwtToken(raw));
+    }
+
+    [Fact]
+    public void ATokenIssued49HoursAgo_HasExpired()
+    {
+        var raw = At(DateTimeOffset.UtcNow.AddHours(-49)).GenerateToken(new PluginToken { PluginId = "p" });
+
+        Assert.Null(CreateSut().ValidateJwtToken(raw));
     }
 }

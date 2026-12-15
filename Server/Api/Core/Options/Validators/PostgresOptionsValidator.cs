@@ -10,7 +10,7 @@
 
 using FluentValidation;
 
-namespace PluginHost.Api.Core.Options.Validators;
+namespace Gaeco.PluginHost.Api.Core.Options.Validators;
 
 /// <summary>
 /// Validator for PostgreSQL database configuration options.

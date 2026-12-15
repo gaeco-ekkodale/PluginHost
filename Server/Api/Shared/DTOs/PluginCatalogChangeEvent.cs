@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace PluginHost.Api.Shared.DTOs;
+namespace Gaeco.PluginHost.Api.Shared.DTOs;
 
 /// <summary>
 /// Structured SignalR payload describing plugin-related changes.

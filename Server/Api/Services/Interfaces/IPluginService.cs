@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -8,10 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.API.Services.Interfaces;
+namespace Gaeco.PluginHost.Api.Services.Interfaces;
 
 /// <summary>
 /// Interface for plugin management operations.
@@ -42,13 +42,16 @@ public interface IPluginService
     /// </summary>
     /// <param name="token">The JWT token for accessing the file</param>
     /// <param name="filename">The name of the file</param>
-    /// <returns>A stream with the file and the content type</returns>
-    Task<(Stream Stream, string ContentType)> GetPluginFileAsync(string token, string filename);
+    /// <param name="ifNoneMatch">The browser's If-None-Match, passed on to the plugin's container</param>
+    /// <param name="ifModifiedSince">The browser's If-Modified-Since, passed on when there is no If-None-Match</param>
+    /// <returns>The file, or that the browser's copy is current, with the caching for the browser</returns>
+    Task<PluginFile> GetPluginFileAsync(string token, string filename, string? ifNoneMatch = null, DateTimeOffset? ifModifiedSince = null);
 
     /// <summary>
-    /// Exchanges a JWT token for a plugin ID.
+    /// Exchanges the user's token for one of the plugin's client, with the audiences the plugin declares
+    /// (<see cref="Domain.Models.ClientAudiences"/>).
     /// </summary>
-    Task<TokenResponse> ExchangeToken(string accessToken, string targetClientId);
+    Task<TokenResponse> ExchangeToken(string accessToken, string targetClientId, CancellationToken ct);
 
     /// <summary>
     /// Updates the display order and group assignment for a set of plugins in one batch.

@@ -10,7 +10,7 @@
 
 using System.ComponentModel.DataAnnotations;
 
-namespace PluginHost.Domain.Models;
+namespace Gaeco.PluginHost.Domain.Models;
 
 public class PluginGroup
 {

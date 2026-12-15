@@ -10,7 +10,7 @@
 
 using FluentValidation;
 
-namespace PluginHost.Api.Core.Options.Validators;
+namespace Gaeco.PluginHost.Api.Core.Options.Validators;
 
 public class PluginJwtOptionsValidator : AbstractValidator<PluginJwtOptions>
 {

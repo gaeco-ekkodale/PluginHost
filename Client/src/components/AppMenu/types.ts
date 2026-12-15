@@ -18,6 +18,10 @@ export type DraftPlugin = {
 	name: string
 	iconUrl: string
 	route: string
+	/** The remote entry the app is loaded from. */
+	url: string
+	/** What the app is for, from the catalog. */
+	description?: string | null
 }
 
 /**
@@ -44,7 +48,10 @@ export function toVisibleDraft(groups: PluginMenuGroupDto[]): DraftGroup[] {
 					id: p.id,
 					name: p.name,
 					iconUrl: p.iconUrl,
-					route: p.route,
+					// Menu entries are apps, which always have a route.
+					route: p.route ?? '/',
+					url: p.url,
+					description: p.description,
 				})),
 		}))
 		.filter(g => g.plugins.length > 0)

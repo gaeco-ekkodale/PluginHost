@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Domain.Repositories;
+namespace Gaeco.PluginHost.Domain.Repositories;
 
 /// <summary>
 /// Interface for repository operations related to plugins.
@@ -68,6 +68,7 @@ public interface IPluginRepository
     /// call changed.
     /// </summary>
     /// <param name="plugins">The complete plugin list representing the desired final state.</param>
+    /// <param name="inTransaction">Further changes on the same context, committed or rolled back with the snapshot.</param>
     /// <returns>The plugins that were inserted and removed by this call.</returns>
-    PluginSnapshotResult ApplyPluginSnapshot(IEnumerable<Plugin> plugins);
+    PluginSnapshotResult ApplyPluginSnapshot(IEnumerable<Plugin> plugins, Action? inTransaction = null);
 }

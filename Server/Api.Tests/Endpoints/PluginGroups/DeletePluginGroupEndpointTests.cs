@@ -10,10 +10,10 @@
 
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.PluginGroups;
-using PluginHost.API.Services.Interfaces;
+using Gaeco.PluginHost.Api.Endpoints.PluginGroups;
+using Gaeco.PluginHost.Api.Services.Interfaces;
 
-namespace PluginHost.Api.Tests.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.PluginGroups;
 
 public class DeletePluginGroupEndpointTests
 {
@@ -34,7 +34,7 @@ public class DeletePluginGroupEndpointTests
         _endpoint.HttpContext.Request.RouteValues["groupId"] = groupId.ToString();
 
         // Act
-        await _endpoint.HandleAsync(new DeletePluginGroupRequest { GroupId = groupId }, default);
+        await _endpoint.HandleAsync(new DeletePluginGroupRequest { GroupId = groupId }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);
@@ -49,7 +49,7 @@ public class DeletePluginGroupEndpointTests
         _endpoint.HttpContext.Request.RouteValues["groupId"] = targetId.ToString();
 
         // Act
-        await _endpoint.HandleAsync(new DeletePluginGroupRequest { GroupId = targetId }, default);
+        await _endpoint.HandleAsync(new DeletePluginGroupRequest { GroupId = targetId }, TestContext.Current.CancellationToken);
 
         // Assert – service is called with exactly the target ID, never with the other one
         _pluginGroupService.Received(1).DeletePluginGroup(targetId);
@@ -68,6 +68,6 @@ public class DeletePluginGroupEndpointTests
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _endpoint.HandleAsync(new DeletePluginGroupRequest { GroupId = groupId }, default));
+            () => _endpoint.HandleAsync(new DeletePluginGroupRequest { GroupId = groupId }, TestContext.Current.CancellationToken));
     }
 }

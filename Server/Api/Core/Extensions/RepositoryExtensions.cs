@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
+// Copyright (c) 2025 Ekkodale GmbH. All rights reserved.
 //
 // This file is part of the gaeco platform system.
 //
@@ -8,10 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Domain.Repositories;
-using PluginHost.Infrastructure.Repositories;
+using Gaeco.PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Infrastructure.Repositories;
 
-namespace PluginHost.Api.Core.Extensions;
+namespace Gaeco.PluginHost.Api.Core.Extensions;
 
 /// <summary>
 /// Extension methods for configuring repositories.
@@ -26,6 +26,8 @@ public static class RepositoryExtensions
     {
         services.AddScoped<IPluginRepository, PluginRepository>();
         services.AddScoped<IPluginGroupRepository, PluginGroupRepository>();
+        services.AddScoped<IUserMenuLayoutRepository, UserMenuLayoutRepository>();
+        services.AddScoped<IClientAudiencesRepository, ClientAudiencesRepository>();
 
     }
 }

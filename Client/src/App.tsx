@@ -8,12 +8,15 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
+import { useMemo } from 'react'
 import { BrowserRouter } from 'react-router-dom'
+import { ThemeProvider } from '@mui/material'
+import { createShellTheme } from './theme'
 import ShellRoutes from './routes/routes'
 import { OpenAPI } from './api/core/OpenAPI'
 import { ProtectedApp } from './ProtectedApp'
 import { AuthProvider } from 'react-oidc-context'
-import { SnackbarProvider } from './context/SnackbarProvider'
+import ProgressSnackbar from './features/progress/ProgressSnackbar'
 import {
 	MutationCache,
 	QueryCache,
@@ -22,6 +25,7 @@ import {
 } from '@tanstack/react-query'
 import { appUserManager } from './auth/appUserManager'
 import {
+	getFreshAccessToken,
 	handleAuthFailure,
 	isAuthError,
 	startAuthSessionWatch,
@@ -30,14 +34,12 @@ import {
 OpenAPI.BASE = import.meta.env.VITE_HOST_API_URL
 
 // Resolve the bearer token lazily on every request so no call can go out
-// before the token is available (avoids the unauthenticated first request)
-// and silent refreshes are picked up automatically.
-OpenAPI.TOKEN = async () => {
-	const user = await appUserManager.getUser()
-	return user?.access_token ?? ''
-}
+// before the token is available (avoids the unauthenticated first request),
+// silent refreshes are picked up automatically, and a token about to expire is
+// renewed before it is sent rather than after it was rejected.
+OpenAPI.TOKEN = getFreshAccessToken
 
-// React to token expiry, failed renews and sign-outs at the identity provider.
+// React to token expiry, failed renews and to the other windows of this browser.
 startAuthSessionWatch()
 
 /**
@@ -66,7 +68,10 @@ const queryClient = new QueryClient({
 })
 
 export default function App() {
+	// Made on mount: the platform colours are read from the stylesheet, which is applied by then.
+	const theme = useMemo(() => createShellTheme(), [])
 	return (
+		<ThemeProvider theme={theme}>
 		<AuthProvider
 			userManager={appUserManager}
 			onSigninCallback={() => {
@@ -79,13 +84,13 @@ export default function App() {
 		>
 			<ProtectedApp>
 				<BrowserRouter>
-					<SnackbarProvider>
-						<QueryClientProvider client={queryClient}>
-							<ShellRoutes />
-						</QueryClientProvider>
-					</SnackbarProvider>
+					<ProgressSnackbar />
+					<QueryClientProvider client={queryClient}>
+						<ShellRoutes />
+					</QueryClientProvider>
 				</BrowserRouter>
 			</ProtectedApp>
 		</AuthProvider>
+		</ThemeProvider>
 	)
 }

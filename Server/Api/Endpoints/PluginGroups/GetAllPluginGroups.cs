@@ -9,10 +9,10 @@
 // under that license.
 
 using FastEndpoints;
-using PluginHost.API.Services.Interfaces;
+using Gaeco.PluginHost.Api.Services.Interfaces;
 using System.ComponentModel.DataAnnotations;
 
-namespace PluginHost.Api.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Endpoints.PluginGroups;
 
 public class GetPluginGroupDto
 {
@@ -48,11 +48,11 @@ public class GetAllPluginGroups(IPluginGroupService pluginGroupService)
 
         if (groups == null || groups.Count == 0)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
-        await SendOkAsync(groups.OrderBy(g => g.Order).Select(g => new GetPluginGroupDto
+        await Send.OkAsync(groups.OrderBy(g => g.Order).Select(g => new GetPluginGroupDto
         {
             GroupId = g.GroupId,
             Name = g.Name

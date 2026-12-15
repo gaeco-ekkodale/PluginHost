@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.Api.Tests.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.PluginGroups;
 
 internal static class PluginGroupTestData
 {

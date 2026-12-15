@@ -10,10 +10,10 @@
 
 using FastEndpoints;
 using NSubstitute;
-using PluginHost.Api.Endpoints.PluginGroups;
-using PluginHost.API.Services.Interfaces;
+using Gaeco.PluginHost.Api.Endpoints.PluginGroups;
+using Gaeco.PluginHost.Api.Services.Interfaces;
 
-namespace PluginHost.Api.Tests.Endpoints.PluginGroups;
+namespace Gaeco.PluginHost.Api.Tests.Endpoints.PluginGroups;
 
 public class GetAllPluginGroupsEndpointTests
 {
@@ -35,7 +35,7 @@ public class GetAllPluginGroupsEndpointTests
         _pluginGroupService.GetAllPluginGroups().Returns([groupB, groupA]);
 
         // Act
-        await _endpoint.HandleAsync(default);
+        await _endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – status OK and groups appear in ascending Order, not insertion order
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);
@@ -54,7 +54,7 @@ public class GetAllPluginGroupsEndpointTests
         _pluginGroupService.GetAllPluginGroups().Returns((List<Domain.Models.PluginGroup>?)null);
 
         // Act
-        await _endpoint.HandleAsync(default);
+        await _endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(404, _endpoint.HttpContext.Response.StatusCode);
@@ -67,7 +67,7 @@ public class GetAllPluginGroupsEndpointTests
         _pluginGroupService.GetAllPluginGroups().Returns([]);
 
         // Act
-        await _endpoint.HandleAsync(default);
+        await _endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(404, _endpoint.HttpContext.Response.StatusCode);
@@ -81,7 +81,7 @@ public class GetAllPluginGroupsEndpointTests
         _pluginGroupService.GetAllPluginGroups().Returns([group]);
 
         // Act
-        await _endpoint.HandleAsync(default);
+        await _endpoint.HandleAsync(TestContext.Current.CancellationToken);
 
         // Assert – a list with exactly one element must also yield HTTP 200
         Assert.Equal(200, _endpoint.HttpContext.Response.StatusCode);

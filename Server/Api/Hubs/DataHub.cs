@@ -10,7 +10,7 @@
 
 using Microsoft.AspNetCore.SignalR;
 
-namespace PluginHost.API.Hubs;
+namespace Gaeco.PluginHost.Api.Hubs;
 
 public class DataHub : Hub
 {

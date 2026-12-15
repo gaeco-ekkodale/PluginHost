@@ -9,10 +9,10 @@
 // under that license.
 
 using Microsoft.EntityFrameworkCore;
-using PluginHost.Domain.Models;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Infrastructure.Repositories;
+namespace Gaeco.PluginHost.Infrastructure.Repositories;
 
 /// <summary>
 /// Repository implementation for plugin data access operations using PostgreSQL.
@@ -48,7 +48,7 @@ public class PluginRepository : IPluginRepository
             throw new InvalidOperationException($"Plugin with ID {plugin.Id} already exists");
         }
         // throw error if route is already used by another plugin
-        if (_dbContext.Plugins.Any(p => p.Route == plugin.Route))
+        if (plugin.Route is not null && _dbContext.Plugins.Any(p => p.Route == plugin.Route))
         {
             throw new InvalidOperationException($"Plugin route '{plugin.Route}' is already used by another plugin");
         }
@@ -68,11 +68,12 @@ public class PluginRepository : IPluginRepository
             throw new InvalidOperationException($"Plugin with ID {plugin.Id} does not exist");
         }
         // throw error if route is already used by another plugin
-        if (_dbContext.Plugins.Any(p => p.Route == plugin.Route && p.Id != plugin.Id))
+        if (plugin.Route is not null && _dbContext.Plugins.Any(p => p.Route == plugin.Route && p.Id != plugin.Id))
         {
             throw new InvalidOperationException($"Plugin route '{plugin.Route}' is already used by another plugin");
         }
 
+        existingPlugin.Kind = plugin.Kind;
         existingPlugin.DisplayName = plugin.DisplayName;
         existingPlugin.Description = plugin.Description;
         existingPlugin.IconPath = plugin.IconPath;
@@ -80,6 +81,7 @@ public class PluginRepository : IPluginRepository
         existingPlugin.ExposedModule = plugin.ExposedModule;
         existingPlugin.Route = plugin.Route;
         existingPlugin.ContainerUrl = plugin.ContainerUrl;
+        CopyViewer(plugin, existingPlugin);
         _dbContext.SaveChanges();
     }
 
@@ -145,7 +147,7 @@ public class PluginRepository : IPluginRepository
     }
 
     /// <inheritdoc />
-    public PluginSnapshotResult ApplyPluginSnapshot(IEnumerable<Plugin> plugins)
+    public PluginSnapshotResult ApplyPluginSnapshot(IEnumerable<Plugin> plugins, Action? inTransaction = null)
     {
         var snapshot = plugins.ToList();
 
@@ -161,7 +163,8 @@ public class PluginRepository : IPluginRepository
         }
 
         var duplicateRoutes = snapshot
-            .GroupBy(p => p.Route, StringComparer.Ordinal)
+            .Where(p => p.Route is not null)
+            .GroupBy(p => p.Route!, StringComparer.Ordinal)
             .Where(g => g.Count() > 1)
             .Select(g => g.Key)
             .ToList();
@@ -196,26 +199,24 @@ public class PluginRepository : IPluginRepository
         if (pluginsToDelete.Count > 0)
         {
             _dbContext.Plugins.RemoveRange(pluginsToDelete);
+            // Deleted first, so a new plugin may take over the route of a removed one.
+            _dbContext.SaveChanges();
         }
 
-        var allGroups = _dbContext.PluginGroups
-            .OrderBy(g => g.Order)
-            .ToList();
-
-        var newPluginsGroup = allGroups.FirstOrDefault(g =>
-            string.Equals(g.Name, "Neue Plugins", StringComparison.Ordinal));
-
-        if (newPluginsGroup is null)
+        PluginGroup? newPluginsGroup = null;
+        // Apps are placed in the group "Neue Plugins", created when the first one needs it.
+        Guid NewPluginsGroupId()
         {
-            newPluginsGroup = new PluginGroup
-            {
-                GroupId = Guid.NewGuid(),
-                Name = "Neue Plugins",
-                Order = allGroups.Count
-            };
+            if (newPluginsGroup is not null) return newPluginsGroup.GroupId;
 
-            _dbContext.PluginGroups.Add(newPluginsGroup);
-            allGroups.Add(newPluginsGroup);
+            var allGroups = _dbContext.PluginGroups.OrderBy(g => g.Order).ToList();
+            newPluginsGroup = allGroups.FirstOrDefault(g => string.Equals(g.Name, "Neue Plugins", StringComparison.Ordinal));
+            if (newPluginsGroup is null)
+            {
+                newPluginsGroup = new PluginGroup { GroupId = Guid.NewGuid(), Name = "Neue Plugins", Order = allGroups.Count };
+                _dbContext.PluginGroups.Add(newPluginsGroup);
+            }
+            return newPluginsGroup.GroupId;
         }
 
         var nextOrder = _dbContext.Plugins.Any()
@@ -228,6 +229,7 @@ public class PluginRepository : IPluginRepository
         {
             if (existingPlugins.TryGetValue(snapshotPlugin.Id, out var existing))
             {
+                existing.Kind = snapshotPlugin.Kind;
                 existing.DisplayName = snapshotPlugin.DisplayName;
                 existing.Description = snapshotPlugin.Description;
                 existing.IconPath = snapshotPlugin.IconPath;
@@ -235,18 +237,43 @@ public class PluginRepository : IPluginRepository
                 existing.ExposedModule = snapshotPlugin.ExposedModule;
                 existing.Route = snapshotPlugin.Route;
                 existing.ContainerUrl = snapshotPlugin.ContainerUrl;
+                CopyViewer(snapshotPlugin, existing);
+                if (existing.Kind == PluginKind.Viewer)
+                    existing.GroupId = null;
+                else if (existing.GroupId is null)
+                {
+                    existing.GroupId = NewPluginsGroupId();
+                    existing.Order = nextOrder++;
+                }
                 continue;
             }
 
-            snapshotPlugin.GroupId = newPluginsGroup.GroupId;
-            snapshotPlugin.Order = nextOrder++;
+            if (snapshotPlugin.Kind == PluginKind.App)
+            {
+                snapshotPlugin.GroupId = NewPluginsGroupId();
+                snapshotPlugin.Order = nextOrder++;
+            }
+            else
+            {
+                snapshotPlugin.GroupId = null;
+                snapshotPlugin.Order = 0;
+            }
             _dbContext.Plugins.Add(snapshotPlugin);
             addedPluginIds.Add(snapshotPlugin.Id);
         }
 
         _dbContext.SaveChanges();
+        inTransaction?.Invoke();
         transaction.Commit();
 
         return new PluginSnapshotResult(addedPluginIds, pluginsToDelete);
+    }
+
+    private static void CopyViewer(Plugin from, Plugin to)
+    {
+        to.ViewerClassifications = [.. from.ViewerClassifications];
+        to.ViewerFormats = [.. from.ViewerFormats];
+        to.ViewerIndicator = from.ViewerIndicator;
+        to.ViewerKeepMounted = from.ViewerKeepMounted;
     }
 }

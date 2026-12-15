@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Models;
 
-namespace PluginHost.API.Services.Interfaces;
+namespace Gaeco.PluginHost.Api.Services.Interfaces;
 
 /// <summary>
 /// Interface for plugin group management operations.

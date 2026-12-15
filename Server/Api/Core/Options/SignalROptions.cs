@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace PluginHost.Api.Core.Options;
+namespace Gaeco.PluginHost.Api.Core.Options;
 
 /// <summary>
 /// Represents the configuration options for SignalR messaging.

@@ -8,7 +8,7 @@
 # via any medium, is strictly prohibited except as expressly permitted
 # under that license.
 
-packageId: plugin-service
+packageId: core-plugin-host
 version: 1.0.0
 name: Plugin Service
 description: Gaeco Plugin Host service consisting of a .NET backend server and a React frontend client for managing and loading micro-frontend plugins.

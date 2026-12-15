@@ -8,13 +8,13 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Api.Shared.Mappers;
-using PluginHost.API.Services;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.API.Services.Interfaces.Keycloak;
-using PluginHost.API.Services.Keycloak;
+using Gaeco.PluginHost.Api.Shared.Mappers;
+using Gaeco.PluginHost.Api.Services;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Api.Services.Interfaces.Keycloak;
+using Gaeco.PluginHost.Api.Services.Keycloak;
 
-namespace PluginHost.Api.Core.Extensions;
+namespace Gaeco.PluginHost.Api.Core.Extensions;
 
 /// <summary>
 /// Extension methods for configuring application services.
@@ -30,10 +30,13 @@ public static class ServiceExtensions
         // Dependency injection for external services
         services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 
-        // HTTP client used to communicate with Keycloak for authentication and user management
-        services.AddHttpClient("KeycloakClient");
+        // HTTP client used to communicate with Keycloak for authentication and user management.
+        // KeycloakAvailabilityHandler reports a Keycloak that does not answer as a
+        // retryable outage, with a much shorter timeout than HttpClient's default.
+        services.AddTransient<KeycloakAvailabilityHandler>();
+        services.AddHttpClient("KeycloakClient")
+            .AddHttpMessageHandler<KeycloakAvailabilityHandler>();
 
-        services.AddScoped<IKeycloakHelper, KeycloakHelper>();
         services.AddScoped<IKeycloakClientManager, KeycloakClientManager>();
         services.AddScoped<ISignedUrlService, SignedUrlService>();
         services.AddScoped<IPluginService, PluginService>();
@@ -41,5 +44,6 @@ public static class ServiceExtensions
 
         // FastEndpoints mappers (injected directly into endpoints)
         services.AddScoped<PluginMapper>();
+        services.AddSingleton(TimeProvider.System);
     }
 }

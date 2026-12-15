@@ -9,10 +9,10 @@
 // under that license.
 
 using FastEndpoints;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Endpoints.Plugins;
+namespace Gaeco.PluginHost.Api.Endpoints.Plugins;
 
 /// <summary>
 /// Request payload for deleting a plugin.
@@ -33,7 +33,9 @@ public class DeletePlugin(
 {
     public override void Configure()
     {
-        Delete("plugins/{pluginId}");
+        // The plugin id <client id>/<module> contains a slash.
+        Delete("plugins/{**pluginId}");
+        Policies("AdminOnly");
         Summary(s =>
         {
             s.Summary = "Deletes a plugin from the system.";
@@ -50,12 +52,12 @@ public class DeletePlugin(
         var plugin = pluginRepository.GetPluginById(req.PluginId);
         if (plugin is null)
         {
-            await SendNotFoundAsync(ct);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
         await pluginService.DeletePluginAsync(req.PluginId);
 
-        await SendOkAsync(ct);
+        await Send.OkAsync(ct);
     }
 }

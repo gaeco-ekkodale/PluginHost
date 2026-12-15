@@ -8,11 +8,11 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.API.Services.Interfaces;
-using PluginHost.Domain.Models;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.API.Services;
+namespace Gaeco.PluginHost.Api.Services;
 
 /// <summary>
 /// Implementation of the <see cref="IPluginGroupService"/> interface.

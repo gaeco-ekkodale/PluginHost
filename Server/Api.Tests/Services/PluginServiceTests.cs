@@ -12,22 +12,21 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PluginHost.Api.Core.Options;
-using PluginHost.Api.Shared.DTOs;
-using PluginHost.API.Hubs;
-using PluginHost.API.Services;
-using PluginHost.API.Services.Interfaces;
-using PluginHost.API.Services.Interfaces.Keycloak;
-using PluginHost.Domain.Models;
-using PluginHost.Domain.Repositories;
+using Gaeco.PluginHost.Api.Core.Options;
+using Gaeco.PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Hubs;
+using Gaeco.PluginHost.Api.Services;
+using Gaeco.PluginHost.Api.Services.Interfaces;
+using Gaeco.PluginHost.Api.Services.Interfaces.Keycloak;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Domain.Repositories;
 
-namespace PluginHost.Api.Tests.Services;
+namespace Gaeco.PluginHost.Api.Tests.Services;
 
 public class PluginServiceTests
 {
     private readonly IPluginRepository _pluginRepository;
     private readonly IPluginGroupService _pluginGroupService;
-    private readonly IKeycloakHelper _keycloakHelper;
     private readonly IKeycloakClientManager _keycloakClientManager;
     private readonly ISignedUrlService _signedUrlService;
     private readonly IHubContext<DataHub> _hubContext;
@@ -38,7 +37,6 @@ public class PluginServiceTests
     {
         _pluginRepository = Substitute.For<IPluginRepository>();
         _pluginGroupService = Substitute.For<IPluginGroupService>();
-        _keycloakHelper = Substitute.For<IKeycloakHelper>();
         _keycloakClientManager = Substitute.For<IKeycloakClientManager>();
         _signedUrlService = Substitute.For<ISignedUrlService>();
 
@@ -65,8 +63,8 @@ public class PluginServiceTests
         _sut = new PluginService(
             _pluginRepository,
             _pluginGroupService,
-            _keycloakHelper,
             _keycloakClientManager,
+            Substitute.For<IClientAudiencesRepository>(),
             _signedUrlService,
             Substitute.For<ILogger<PluginService>>(),
             _hubContext,
@@ -92,7 +90,6 @@ public class PluginServiceTests
     public async Task RegisterPluginAsync_PersistsPluginWithCorrectId()
     {
         // Arrange
-        _keycloakClientManager.CreateClientWithTokenExchange(Arg.Any<string>()).Returns("client-id");
         var plugin = MakePlugin("my-plugin");
 
         // Act
@@ -105,9 +102,6 @@ public class PluginServiceTests
     [Fact]
     public async Task RegisterPluginAsync_BroadcastsAddEventViaSignalR()
     {
-        // Arrange
-        _keycloakClientManager.CreateClientWithTokenExchange(Arg.Any<string>()).Returns("client-id");
-
         // Act
         await _sut.RegisterPluginAsync(MakePlugin());
 

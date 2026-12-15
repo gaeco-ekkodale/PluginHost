@@ -8,11 +8,11 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using FluentAssertions;
-using PluginHost.Domain.Models;
-using PluginHost.Infrastructure.Repositories;
+using Shouldly;
+using Gaeco.PluginHost.Domain.Models;
+using Gaeco.PluginHost.Infrastructure.Repositories;
 
-namespace PluginHost.Infrastructure.Tests.Repositories;
+namespace Gaeco.PluginHost.Infrastructure.Tests.Repositories;
 
 public class PluginGroupRepositoryTests
 {
@@ -29,8 +29,8 @@ public class PluginGroupRepositoryTests
 
         // Assert – the entity is present in the store with all fields intact
         var stored = db.PluginGroups.Single(g => g.GroupId == id);
-        stored.Name.Should().Be("Tools");
-        stored.Order.Should().Be(3);
+        stored.Name.ShouldBe("Tools");
+        stored.Order.ShouldBe(3);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class PluginGroupRepositoryTests
         var act = () => sut.AddPluginGroup(new PluginGroup { GroupId = id, Name = "Duplicate" });
 
         // Assert
-        act.Should().Throw<Exception>();
+        Should.Throw<Exception>(act);
     }
 
     [Fact]
@@ -64,9 +64,9 @@ public class PluginGroupRepositoryTests
         var result = sut.GetPluginGroupById(targetId);
 
         // Assert – the correct group is returned, not the other one
-        result.Should().NotBeNull();
-        result!.GroupId.Should().Be(targetId);
-        result.Name.Should().Be("Target");
+        result.ShouldNotBeNull();
+        result!.GroupId.ShouldBe(targetId);
+        result.Name.ShouldBe("Target");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class PluginGroupRepositoryTests
         var result = sut.GetPluginGroupById(Guid.NewGuid());
 
         // Assert
-        result.Should().BeNull();
+        result.ShouldBeNull();
     }
 
     [Fact]
@@ -98,9 +98,10 @@ public class PluginGroupRepositoryTests
         var result = sut.GetAllPluginGroups();
 
         // Assert – both groups are returned with the correct names and IDs
-        result.Should().HaveCount(2);
-        result.Should().Contain(g => g.GroupId == idA && g.Name == "A");
-        result.Should().Contain(g => g.GroupId == idB && g.Name == "B");
+        result.ShouldNotBeNull();
+        result.Count.ShouldBe(2);
+        result.ShouldContain(g => g.GroupId == idA && g.Name == "A");
+        result.ShouldContain(g => g.GroupId == idB && g.Name == "B");
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public class PluginGroupRepositoryTests
         var result = sut.GetAllPluginGroups();
 
         // Assert
-        result.Should().BeEmpty();
+        result.ShouldBeEmpty();
     }
 
     [Fact]
@@ -132,8 +133,8 @@ public class PluginGroupRepositoryTests
         sut.DeletePluginGroup(deleteId);
 
         // Assert – only the deleted group is gone; the other must still be present
-        db.PluginGroups.Should().NotContain(g => g.GroupId == deleteId);
-        db.PluginGroups.Should().Contain(g => g.GroupId == keepId);
+        db.PluginGroups.ShouldNotContain(g => g.GroupId == deleteId);
+        db.PluginGroups.ShouldContain(g => g.GroupId == keepId);
     }
 
     [Fact]
@@ -162,9 +163,9 @@ public class PluginGroupRepositoryTests
 
         // Assert – the plugin remains in the DB and is moved to a new fallback group
         var plugin = db.Plugins.Single(p => p.Id == "my-plugin");
-        plugin.GroupId.Should().NotBe(groupId);
-        plugin.GroupId.Should().NotBe(Guid.Empty);
-        db.PluginGroups.Should().Contain(g => g.GroupId == plugin.GroupId && g.Name == "Neue Plugins");
+        plugin.GroupId.ShouldNotBe(groupId);
+        plugin.GroupId.ShouldNotBe(Guid.Empty);
+        db.PluginGroups.ShouldContain(g => g.GroupId == plugin.GroupId && g.Name == "Neue Plugins");
     }
 
     [Fact]
@@ -176,7 +177,7 @@ public class PluginGroupRepositoryTests
 
         // Act & Assert – calling delete for a non-existent ID must not throw
         var act = () => sut.DeletePluginGroup(Guid.NewGuid());
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Fact]
@@ -193,8 +194,8 @@ public class PluginGroupRepositoryTests
 
         // Assert
         var updated = db.PluginGroups.Single(g => g.GroupId == id);
-        updated.Name.Should().Be("New");
-        updated.Order.Should().Be(5);
+        updated.Name.ShouldBe("New");
+        updated.Order.ShouldBe(5);
     }
 
     [Fact]
@@ -212,8 +213,8 @@ public class PluginGroupRepositoryTests
         sut.UpdatePluginGroups([new PluginGroup { GroupId = idA, Name = "A-Updated", Order = 10 }]);
 
         // Assert – B must remain untouched
-        db.PluginGroups.Single(g => g.GroupId == idB).Name.Should().Be("B");
-        db.PluginGroups.Single(g => g.GroupId == idB).Order.Should().Be(1);
+        db.PluginGroups.Single(g => g.GroupId == idB).Name.ShouldBe("B");
+        db.PluginGroups.Single(g => g.GroupId == idB).Order.ShouldBe(1);
     }
 
     [Fact]
@@ -225,7 +226,7 @@ public class PluginGroupRepositoryTests
 
         // Act & Assert – must not throw and must not create a new entry
         var act = () => sut.UpdatePluginGroups([new PluginGroup { GroupId = Guid.NewGuid(), Name = "Ghost", Order = 1 }]);
-        act.Should().NotThrow();
-        db.PluginGroups.Should().BeEmpty();
+        Should.NotThrow(act);
+        db.PluginGroups.ShouldBeEmpty();
     }
 }

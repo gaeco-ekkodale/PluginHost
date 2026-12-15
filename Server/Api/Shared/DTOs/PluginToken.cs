@@ -10,7 +10,7 @@
 
 using System.ComponentModel.DataAnnotations;
 
-namespace PluginHost.Api.Shared.DTOs;
+namespace Gaeco.PluginHost.Api.Shared.DTOs;
 
 public class PluginToken
 {

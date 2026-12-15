@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using PluginHost.Api.Shared.DTOs;
+using Gaeco.PluginHost.Api.Shared.DTOs;
 
-namespace PluginHost.API.Services.Interfaces;
+namespace Gaeco.PluginHost.Api.Services.Interfaces;
 
 /// <summary>
 /// Interface for generating and validating JWT tokens for plugin access.
