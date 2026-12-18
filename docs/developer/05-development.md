@@ -16,9 +16,6 @@ docker compose up -d --build     # docker-compose.yml + docker-compose.override.
 | `plugin-host-server` (API, Swagger at `/swagger`) | 5240 |
 | `plugin-host-postgres` | 6434 |
 
-Building the server image needs `../../_docker/docker-compose-files/nuget.config` (compose secret
-`nugetconfig`).
-
 ## Running the server from the IDE
 
 `Server/Api/appsettings.Development.json` points at PostgreSQL on 6434 and Keycloak on

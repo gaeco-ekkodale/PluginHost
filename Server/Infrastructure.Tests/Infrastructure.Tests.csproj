@@ -11,7 +11,7 @@
 		<OutputType>Exe</OutputType>
 		<!-- xunit.v3 4.x enables Microsoft.Testing.Platform by default, which the .NET 10 SDK refuses to run
 		     through the VSTest-based `dotnet test`. Stay on VSTest (xunit.runner.visualstudio) so the
-		     Nuke ServerTest target (trx logger, coverlet) keeps working. -->
+		     CI test run (trx logger, coverlet) keeps working. -->
 		<IsTestingPlatformApplication>false</IsTestingPlatformApplication>
 	</PropertyGroup>
 

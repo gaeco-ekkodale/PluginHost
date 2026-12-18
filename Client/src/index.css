@@ -23,3 +23,36 @@
 	--color-secondary: var(--app-color-secondary);
 	--color-light: var(--app-color-light);
 }
+
+/* The viewer bar slides in and out over the app, the closed bar's handle slides in. */
+@keyframes viewer-bar-in {
+	from {
+		transform: translateX(100%);
+	}
+}
+@keyframes viewer-bar-out {
+	to {
+		transform: translateX(100%);
+	}
+}
+@keyframes viewer-handle-in {
+	from {
+		transform: translateX(100%);
+	}
+}
+.viewer-bar-enter {
+	animation: viewer-bar-in 200ms ease-out;
+}
+.viewer-bar-leave {
+	animation: viewer-bar-out 200ms ease-in forwards;
+}
+.viewer-handle-enter {
+	animation: viewer-handle-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+	.viewer-bar-enter,
+	.viewer-bar-leave,
+	.viewer-handle-enter {
+		animation: none;
+	}
+}

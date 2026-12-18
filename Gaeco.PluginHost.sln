@@ -1,13 +1,11 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.3.11527.330 d18.3
+VisualStudioVersion = 18.3.11527.330
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "01-Application", "01-Application", "{608600A8-29C0-4EE5-9393-73963BF166E1}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "02-Tests", "02-Tests", "{B6D45544-D4C9-4012-A366-6617019BA780}"
-EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "_build", "build\_build.csproj", "{A427C0BB-DF3E-49F0-991A-F906313A0636}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Api", "Server\Api\Api.csproj", "{DC1A965A-4E7A-4CB9-89EC-74BE13DAB510}"
 EndProject
@@ -29,8 +27,6 @@ Global
 		{DC1A965A-4E7A-4CB9-89EC-74BE13DAB510}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DC1A965A-4E7A-4CB9-89EC-74BE13DAB510}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DC1A965A-4E7A-4CB9-89EC-74BE13DAB510}.Release|Any CPU.Build.0 = Release|Any CPU
-		{A427C0BB-DF3E-49F0-991A-F906313A0636}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{A427C0BB-DF3E-49F0-991A-F906313A0636}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2BA4619A-8BA4-4252-82D4-F6A301BD5FDA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{2BA4619A-8BA4-4252-82D4-F6A301BD5FDA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2BA4619A-8BA4-4252-82D4-F6A301BD5FDA}.Release|Any CPU.ActiveCfg = Release|Any CPU

@@ -13,12 +13,19 @@ import { test } from 'node:test'
 import {
 	pickViewer,
 	viewerAfterSelect,
+	viewersFor,
 	type ViewerPlugin,
 } from './viewerMatching.ts'
 
-const viewer = (id: string, classification: string, indicator?: string) =>
+const viewer = (
+	id: string,
+	classification: string,
+	indicator?: string,
+	clientId = `app-${id}`
+) =>
 	({
 		id,
+		clientId,
 		kind: 'viewer',
 		viewer: {
 			classifications: [classification],
@@ -72,4 +79,14 @@ test('the tab shown is the preferred one, else the first without an indicator', 
 	assert.equal(pickViewer(viewers, '')?.id, 'model')
 	assert.equal(pickViewer([documents], null)?.id, 'documents')
 	assert.equal(pickViewer([], null), undefined)
+})
+
+test('the viewers of the core services come first and open the bar', () => {
+	const properties = viewer('properties', '*', undefined, 'core-instance')
+	const all = [documents, model, properties]
+	assert.deepEqual(
+		viewersFor(all, wall, null).map(tab => tab.id),
+		['properties', 'documents', 'model']
+	)
+	assert.equal(viewerAfterSelect(all, wall, false, null), 'properties')
 })

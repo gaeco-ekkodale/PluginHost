@@ -16,6 +16,7 @@ import {
 	type PointerEvent,
 } from 'react'
 import { IconButton, Tab, Tabs, Tooltip } from '@mui/material'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import CloseIcon from '@mui/icons-material/Close'
 import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen'
 import OpenInFullIcon from '@mui/icons-material/OpenInFull'
@@ -135,7 +136,26 @@ interface ViewerBarProps {
 	maximized: boolean
 	onMaximize: (maximized: boolean) => void
 	pluginProps: PluginProps
+	/**
+	 * The bar slides in while it opens, out while it closes, over the app; the app gives way once,
+	 * not on every frame (see SlidingViewerBar).
+	 */
+	motion?: 'enter' | 'leave'
 }
+
+/** How long the bar takes to slide in or out, as in index.css. */
+const SLIDE_MS = 200
+
+/** The tabs of the bar; without a selection, the viewer left open stays alone in the bar. */
+const tabsOf = ({ viewers, selection, viewer }: ViewerBarProps) =>
+	selection
+		? viewersFor(viewers, selection, viewer)
+		: viewers.filter(tab => tab.id === viewer)
+
+/** Whether the bar is open for the viewers of the selection. */
+const viewersOpenFor = (props: ViewerBarProps) =>
+	props.viewer !== null &&
+	(props.selection !== null || tabsOf(props).length > 0)
 
 /**
  * The viewers for the selection, as tabs next to the app. A viewer is mounted anew for every
@@ -157,16 +177,13 @@ const ViewerBar = ({
 	maximized,
 	onMaximize,
 	pluginProps,
+	motion,
 }: ViewerBarProps) => {
 	const { barRef, width, dragging, handleProps } = useBarWidth()
-	// Without a selection, the viewer left open stays alone in the bar.
-	const tabs = selection
-		? viewersFor(viewers, selection, viewer)
-		: viewers.filter(tab => tab.id === viewer)
+	const props = { viewers, selection, viewer, fileTab } as ViewerBarProps
+	const tabs = tabsOf(props)
 	const active = pickViewer(tabs, viewer)
-	// Open for the viewers of the selection.
-	const viewersOpen =
-		viewer !== null && (selection !== null || tabs.length > 0)
+	const viewersOpen = viewersOpenFor(props)
 	const fileShown = isFileShown(fileTab, viewersOpen)
 	const open = viewersOpen || !!fileTab
 	const viewerShown = viewersOpen && !fileShown
@@ -200,14 +217,21 @@ const ViewerBar = ({
 		selection &&
 		closedByUser &&
 		tabs.some(tab => !tab.viewer.indicator) ? (
+			// Outlined in the host's primary colour: noticed at the edge of the window, without taking over.
 			<Tooltip title='Show viewers' placement='left'>
 				<button
 					type='button'
 					onClick={() => onShowViewer('')}
 					aria-label={`Show viewers (${tabs.length})`}
-					className='hover:text-primary absolute top-1/3 right-0 z-10 cursor-pointer rounded-l-md border border-r-0 border-gray-200 bg-white px-1 py-2 text-xs font-medium text-gray-600 shadow-sm [writing-mode:vertical-rl] hover:bg-gray-50'
+					className='viewer-handle-enter border-primary/40 text-primary hover:bg-primary/5 focus-visible:ring-primary/30 absolute top-1/3 right-0 z-10 flex cursor-pointer items-center gap-1 rounded-l-md border border-r-0 bg-white px-1 py-2 text-xs font-medium shadow-md outline-none [writing-mode:vertical-rl] focus-visible:ring-2'
 				>
-					Viewers ({tabs.length})
+					<ChevronLeftIcon
+						sx={{ fontSize: 16, transform: 'rotate(90deg)' }}
+					/>
+					Viewers
+					<span className='bg-primary/10 rounded-full px-0.5 py-1 leading-none'>
+						{tabs.length}
+					</span>
 				</button>
 			</Tooltip>
 		) : null
@@ -240,7 +264,7 @@ const ViewerBar = ({
 					aria-label='Viewers'
 					className={
 						open
-							? `flex min-h-0 flex-col border-l border-gray-200 bg-white ${maximized ? 'absolute inset-0 z-20' : 'relative shrink-0'}`
+							? `flex min-h-0 flex-col border-l border-gray-200 bg-white ${maximized ? 'absolute inset-0 z-20' : motion ? `absolute inset-y-0 right-0 z-20 viewer-bar-${motion}` : 'relative shrink-0'}`
 							: 'hidden'
 					}
 					style={
@@ -399,4 +423,38 @@ const ViewerBar = ({
 	)
 }
 
-export default ViewerBar
+/**
+ * The bar, sliding in when it opens and out when it closes. While it slides out it keeps showing
+ * what it showed last, then it closes.
+ */
+const SlidingViewerBar = (props: ViewerBarProps) => {
+	const open = viewersOpenFor(props) || !!props.fileTab
+	const [shownOpen, setShownOpen] = useState<ViewerBarProps | null>(null)
+	const [entering, setEntering] = useState(false)
+	const [leaving, setLeaving] = useState<ViewerBarProps | null>(null)
+	// Adjusted during render: the props it showed open last, and those it slides out with.
+	if (open && shownOpen !== props) {
+		setShownOpen(props)
+		if (!shownOpen && !props.maximized) setEntering(true)
+		if (leaving) setLeaving(null)
+	} else if (!open && shownOpen) {
+		setShownOpen(null)
+		setEntering(false)
+		if (!props.maximized) setLeaving(shownOpen)
+	}
+	useEffect(() => {
+		if (!entering && !leaving) return
+		const done = window.setTimeout(() => {
+			setEntering(false)
+			setLeaving(null)
+		}, SLIDE_MS)
+		return () => window.clearTimeout(done)
+	}, [entering, leaving])
+	return leaving ? (
+		<ViewerBar {...leaving} motion='leave' />
+	) : (
+		<ViewerBar {...props} motion={entering ? 'enter' : undefined} />
+	)
+}
+
+export default SlidingViewerBar

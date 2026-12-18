@@ -21,8 +21,6 @@ services:
     build:
       context: ..
       dockerfile: Server/Api/Dockerfile
-      secrets:
-        - nugetconfig
     restart: "no"
     ports:
       - "127.0.0.1:5240:80"
@@ -41,7 +39,3 @@ services:
     environment:
       VITE_HOST_API_URL: http://localhost:5240
       VITE_KEYCLOAK_URL: http://${KEYCLOAK_SERVER_HOSTNAME}
-
-secrets:
-  nugetconfig:
-    file: ../../_docker/docker-compose-files/nuget.config

@@ -141,9 +141,10 @@ const Mainpage = () => {
 				</div>
 			) : (
 				<ViewerHostContext.Provider value={viewerHost}>
-					<div className='relative flex min-h-0 flex-1'>
+					<div className='relative flex min-h-0 flex-1 overflow-hidden'>
+						{/* isolate: the z-indexes of an app stay inside it, below the maximized viewer bar. */}
 						<div
-							className='flex min-w-0 flex-1 flex-col'
+							className='isolate flex min-w-0 flex-1 flex-col'
 							inert={maximized}
 						>
 							<Routes>

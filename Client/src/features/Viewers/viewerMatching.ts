@@ -32,9 +32,14 @@ export const matchesClassification = (
 			: pattern === classification
 	)
 
+/** The viewers of the platform's core services (client `core-*`) before those of the apps. */
+const coreFirst = (a: ViewerPlugin, b: ViewerPlugin) =>
+	Number(!a.clientId.startsWith('core-')) -
+	Number(!b.clientId.startsWith('core-'))
+
 /**
- * The viewers shown for a selection: those of its classification. Without a classification
- * only the viewer the URL names, so a link to a viewer works on its own.
+ * The viewers shown for a selection: those of its classification, the core viewers first. Without
+ * a classification only the viewer the URL names, so a link to a viewer works on its own.
  */
 export const viewersFor = (
 	viewers: ViewerPlugin[],
@@ -44,12 +49,14 @@ export const viewersFor = (
 	if (!selection) return []
 	if (!selection.classification)
 		return viewers.filter(viewer => viewer.id === requested)
-	return viewers.filter(viewer =>
-		matchesClassification(
-			viewer.viewer.classifications,
-			selection.classification
+	return viewers
+		.filter(viewer =>
+			matchesClassification(
+				viewer.viewer.classifications,
+				selection.classification
+			)
 		)
-	)
+		.sort(coreFirst)
 }
 
 /** The tab to show: the preferred one if it is there, else the first without an indicator. */

@@ -47,9 +47,6 @@ docker compose up -d --build     # docker-compose.yml + docker-compose.override.
 | `plugin-host-server` (API, Swagger at `/swagger`) | 5240 |
 | `plugin-host-postgres` | 6434 |
 
-Building the server image needs `../../_docker/docker-compose-files/nuget.config` (compose secret
-`nugetconfig`).
-
 Server and client alone:
 
 ```bash
